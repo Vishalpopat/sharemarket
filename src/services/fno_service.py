@@ -33,6 +33,11 @@ class FnoAnalysisService:
     Analyzes F&O data to identify patterns like buildups, unwinding, and short covering.
     """
     def __init__(self):
+        logger.warning(
+            "FnoAnalysisService is deprecated: OI, PCR, max pain, VIX impact and depth here are SIMULATED "
+            "with random numbers, not market data. Use the signal engine (run_app.bat) instead."
+        )
+        print("⚠️  F&O buildup scan uses SIMULATED open-interest data. Treat results as a demo, not signals.")
         self.data_provider = YahooFinanceProvider()
         self.fno_stocks = get_stock_list('FNO_STOCKS')
         logger.info(f"F&O Analysis Service initialized with {len(self.fno_stocks)} stocks.")

@@ -1,0 +1,445 @@
+"""FastAPI backend for the options signal dashboard.
+
+Run:  .venv\\Scripts\\python -m uvicorn src.api.app:app --reload --port 8000
+"""
+from __future__ import annotations
+
+import asyncio
+import logging
+import math
+import threading
+from contextlib import asynccontextmanager
+from datetime import time
+from pathlib import Path
+from typing import Optional
+
+import pandas as pd
+from fastapi import BackgroundTasks, FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
+
+from .. import backtest, indicators as ind, paper
+import os
+
+from ..brokers import SOURCES, get_broker, load_env
+from ..engine import Engine, Journal, load_settings, resolve_watchlist, save_settings
+from ..marketdata import categories, universe
+from ..marketdata.store import now_ist
+from ..strategies import ALL
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+log = logging.getLogger("api")
+
+_state: dict = {"source_error": None}
+
+
+def _initial_broker():
+    source = load_settings()["data_source"]
+    try:
+        return get_broker(source)
+    except Exception as e:  # e.g. credentials missing: run on Yahoo and say why
+        log.warning("data source %s unavailable (%s); using Yahoo", source, e)
+        _state["source_error"] = f"{SOURCES.get(source, source)} unavailable: {e}. Using Yahoo."
+        return get_broker("yahoo")
+
+
+engine = Engine(_initial_broker())
+_lock = threading.Lock()
+_state |= {"signals": [], "scanned_at": None, "scanning": False, "backtesting": False, "error": None}
+
+SCAN_EVERY_SECONDS = 300
+
+
+def _clean(o):
+    """JSON can't carry NaN/inf; replace them with None."""
+    if isinstance(o, float):
+        return o if math.isfinite(o) else None
+    if isinstance(o, dict):
+        return {k: _clean(v) for k, v in o.items()}
+    if isinstance(o, list):
+        return [_clean(v) for v in o]
+    return o
+
+
+def do_scan() -> None:
+    if not _lock.acquire(blocking=False):
+        return
+    _state["scanning"] = True
+    try:
+        _state["signals"] = _clean(engine.scan())
+        _state["scanned_at"] = now_ist().isoformat()
+        _state["error"] = None
+        Journal().update_outcomes(engine)
+    except Exception as e:
+        log.exception("scan failed")
+        _state["error"] = str(e)
+    finally:
+        _state["scanning"] = False
+        _lock.release()
+
+
+def do_backtests(names: Optional[list[str]] = None, symbols: Optional[list[str]] = None) -> None:
+    _state["backtesting"] = True
+    try:
+        symbols = symbols or load_settings()["watchlist"]
+        for n in names or list(ALL):
+            engine.backtest(ALL[n], symbols)
+    except Exception:
+        log.exception("backtest failed")
+    finally:
+        _state["backtesting"] = False
+
+
+def _market_open() -> bool:
+    n = now_ist()
+    return n.weekday() < 5 and time(9, 15) <= n.time() <= time(15, 35)
+
+
+def _startup_backtests():
+    try:
+        engine.ensure_backtests(load_settings()["watchlist"])
+    except Exception as e:  # e.g. broker login unavailable: keep serving, surface it in status
+        log.warning("startup backtests skipped: %s", e)
+        _state["error"] = f"Backtests skipped: {e}"
+
+
+async def _scheduler():
+    await asyncio.to_thread(_startup_backtests)
+    await asyncio.to_thread(do_scan)
+    while True:
+        await asyncio.sleep(SCAN_EVERY_SECONDS)
+        if _market_open():
+            await asyncio.to_thread(do_scan)
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    task = asyncio.create_task(_scheduler())
+    yield
+    task.cancel()
+
+
+app = FastAPI(title="Options Signal Engine", lifespan=lifespan)
+app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+                   allow_methods=["*"], allow_headers=["*"])
+
+
+@app.get("/api/status")
+def status():
+    return {"broker": engine.broker.name, "broker_label": SOURCES.get(engine.broker.name, engine.broker.name),
+            "source_error": _state["source_error"], "broker_logged_in": getattr(engine.broker, "logged_in", True),
+            "scanned_at": _state["scanned_at"], "scanning": _state["scanning"],
+            "backtesting": _state["backtesting"], "error": _state["error"], "market_open": _market_open(),
+            "now": now_ist().isoformat()}
+
+
+class BrokerLogin(BaseModel):
+    totp: str
+
+
+@app.post("/api/broker/login")
+def broker_login(req: BrokerLogin, bg: BackgroundTasks):
+    login = getattr(engine.broker, "login", None)
+    if not callable(login) or engine.broker.name == "yahoo":
+        raise HTTPException(400, "current data source needs no login")
+    code = req.totp.strip()
+    if not (code.isdigit() and len(code) == 6):
+        raise HTTPException(400, "enter the 6-digit code from your authenticator app")
+    try:
+        login(code)
+    except Exception as e:
+        raise HTTPException(401, f"login failed: {e}")
+    bg.add_task(do_scan)
+    return {"ok": True}
+
+
+@app.get("/api/signals")
+def signals(style: Optional[str] = None):
+    rows = _state["signals"]
+    if style:
+        rows = [r for r in rows if r["signal"]["style"] == style]
+    return {"scanned_at": _state["scanned_at"], "signals": rows}
+
+
+@app.post("/api/signals/scan")
+def scan_now(bg: BackgroundTasks):
+    bg.add_task(do_scan)
+    return {"started": True}
+
+
+@app.get("/api/analyze/{symbol}")
+def analyze(symbol: str):
+    sym = symbol.strip().upper()
+    if not sym or len(sym) > 30 or not all(ch.isalnum() or ch in "&-_" for ch in sym):
+        raise HTTPException(400, "invalid symbol")
+    try:
+        return _clean(engine.analyze(sym))
+    except ValueError as e:
+        raise HTTPException(404, str(e))
+    except Exception as e:
+        status = getattr(getattr(e, "response", None), "status_code", None)
+        if status == 404:
+            raise HTTPException(404, f"No price data for {sym}. Check the symbol (NSE code, e.g. FEDERALBNK).")
+        log.exception("analyze %s failed", sym)
+        raise HTTPException(502, f"could not analyze {sym}: {e}")
+
+
+# ------------------------------------------------------------------ paper trades
+
+def _spots(symbols: list[str]) -> dict[str, float]:
+    """Latest underlying prices: a live quote when the broker gives one, else the last cached candle."""
+    out: dict[str, float] = {}
+    if symbols:
+        try:
+            out.update(engine.broker.quote(symbols))
+        except Exception as e:
+            log.info("quote failed (%s); using cached candles", e)
+    for s in symbols:
+        if s not in out:
+            for interval in ("5m", "1d"):
+                df = engine.candles(s, interval, refresh=False)
+                if not df.empty:
+                    out[s] = float(df["close"].iloc[-1])
+                    break
+    return out
+
+
+def _option_ltp(t: dict) -> Optional[float]:
+    chain = engine._chain(t["symbol"])
+    if chain is None or str(chain.expiry) != t["expiry"]:
+        return None
+    q = next((q for q in chain.quotes if q.strike == t["strike"] and q.option_type == t["option_type"]), None)
+    return q.ltp if q else None
+
+
+def _marked(rows: list[dict]) -> list[dict]:
+    open_syms = sorted({r["symbol"] for r in rows if r["status"] == "open"})
+    spots = _spots(open_syms)
+    now = now_ist().to_pydatetime().replace(tzinfo=None)
+    return [paper.mark(r, spots.get(r["symbol"]), now,
+                       _option_ltp(r) if r["status"] == "open" and r["instrument"] == "OPTION" else None)
+            for r in rows]
+
+
+@app.get("/api/paper")
+def paper_list():
+    marked = _marked(paper.PaperBook().rows())
+    return _clean({"summary": paper.summary(marked),
+                   "open": [t for t in marked if t["status"] == "open"],
+                   "closed": [t for t in marked if t["status"] == "closed"]})
+
+
+class PaperOpen(BaseModel):
+    row: dict                       # a suggestion exactly as returned by /api/signals or /api/analyze
+    lots: Optional[int] = None
+    qty: Optional[int] = None       # for stock (non-F&O) trades
+    entry_price: Optional[float] = None
+    note: str = ""
+
+
+@app.post("/api/paper")
+def paper_open(req: PaperOpen):
+    try:
+        tid = paper.PaperBook().open_from_signal(req.row, req.lots, req.entry_price, req.qty, req.note)
+    except (KeyError, ValueError) as e:
+        raise HTTPException(400, f"cannot open paper trade: {e}")
+    return {"id": tid}
+
+
+class PaperExit(BaseModel):
+    price: Optional[float] = None   # default: current price (live or model)
+
+
+@app.post("/api/paper/{trade_id}/exit")
+def paper_exit(trade_id: int, req: PaperExit):
+    book = paper.PaperBook()
+    t = book.get(trade_id)
+    if not t or t["status"] != "open":
+        raise HTTPException(404, "open trade not found")
+    price = req.price
+    if price is None:
+        price = _marked([t])[0]["current_price"]
+        if price is None:
+            raise HTTPException(409, "no current price available; enter the exit price manually")
+    book.close(trade_id, price, "manual")
+    return {"ok": True, "exit_price": price}
+
+
+@app.delete("/api/paper/{trade_id}")
+def paper_delete(trade_id: int):
+    paper.PaperBook().delete(trade_id)
+    return {"ok": True}
+
+
+@app.get("/api/strategies")
+def strategies():
+    out = []
+    for s in ALL.values():
+        trades, at = engine.cached_trades(s)
+        rep = backtest.report(trades)
+        out.append({"name": s.name, "style": s.style, "interval": s.interval, "description": s.description,
+                    "computed_at": at, "overall": rep["overall"], "recent": rep["recent"],
+                    "long": rep["long"], "short": rep["short"]})
+    return _clean(out)
+
+
+@app.get("/api/strategies/{name}")
+def strategy_detail(name: str, symbol: Optional[str] = None):
+    if name not in ALL:
+        raise HTTPException(404, "unknown strategy")
+    trades, at = engine.cached_trades(ALL[name])
+    if symbol:
+        trades = [t for t in trades if t.symbol == symbol]
+    rep = backtest.report(trades)
+    by_symbol = {}
+    for t in trades:
+        by_symbol.setdefault(t.symbol, []).append(t)
+    rep["by_symbol"] = {k: backtest.stats(v) for k, v in sorted(by_symbol.items())}
+    rep["trades"] = backtest.trade_dicts(sorted(trades, key=lambda t: t.entry_time, reverse=True)[:300])
+    rep.update(name=name, description=ALL[name].description, style=ALL[name].style, computed_at=at)
+    return _clean(rep)
+
+
+class BacktestRequest(BaseModel):
+    strategies: Optional[list[str]] = None
+    symbols: Optional[list[str]] = None
+
+
+@app.post("/api/backtests/run")
+def run_backtests(req: BacktestRequest, bg: BackgroundTasks):
+    if _state["backtesting"]:
+        return {"started": False, "reason": "already running"}
+    bad = [n for n in (req.strategies or []) if n not in ALL]
+    if bad:
+        raise HTTPException(400, f"unknown strategies: {bad}")
+    bg.add_task(do_backtests, req.strategies, req.symbols)
+    return {"started": True}
+
+
+@app.get("/api/chart/{symbol}")
+def chart(symbol: str, interval: str = "1d"):
+    if interval not in ("5m", "15m", "1d"):
+        raise HTTPException(400, "interval must be 5m, 15m or 1d")
+    df = engine.candles(symbol, interval, refresh=False)
+    if df.empty:
+        df = engine.candles(symbol, interval, refresh=True)
+    df = df.tail(400 if interval == "1d" else 75 * 5)
+    c = df["close"]
+    lines = {"ema20": ind.ema(c, 20), "ema50": ind.ema(c, 50)}
+    if interval != "1d":
+        lines["vwap"] = ind.vwap(df)
+    else:
+        bb = ind.bollinger(c)
+        lines["bb_upper"], lines["bb_lower"] = bb["upper"], bb["lower"]
+    ts = [int(t.timestamp()) + 19800 for t in df.index]  # shift so the chart shows IST wall-clock time
+    candles = [{"time": t, "open": r.open, "high": r.high, "low": r.low, "close": r.close}
+               for t, r in zip(ts, df.itertuples())]
+    overlays = {k: [{"time": t, "value": float(v)} for t, v in zip(ts, s) if pd.notna(v)] for k, s in lines.items()}
+    return _clean({"symbol": symbol, "interval": interval, "candles": candles, "overlays": overlays})
+
+
+def _credentials_present() -> dict:
+    """Which data sources have credentials in .env (names only, never values)."""
+    load_env()
+    has = lambda *ks: all(os.getenv(k) for k in ks)
+    common = has("MSTOCK_USERNAME", "MSTOCK_PASSWORD")
+    return {
+        "yahoo": True,
+        "mstock_a": common and bool(os.getenv("MSTOCK_TYPEA_API_KEY") or os.getenv("MSTOCK_API_KEY")),
+        "mstock_b": common and bool(os.getenv("MSTOCK_TYPEB_API_KEY")),
+        "totp_secret": bool(os.getenv("MSTOCK_TOTP_SECRET")),
+    }
+
+
+@app.get("/api/settings")
+def get_settings():
+    return {**load_settings(), "sources": SOURCES, "credentials": _credentials_present(),
+            "active_source": engine.broker.name}
+
+
+@app.put("/api/settings")
+def put_settings(body: dict, bg: BackgroundTasks):
+    new_source = body.get("data_source")
+    if new_source and new_source != engine.broker.name:
+        if new_source not in SOURCES:
+            raise HTTPException(400, f"unknown data source {new_source}")
+        try:
+            broker = get_broker(new_source)
+        except Exception as e:
+            raise HTTPException(400, f"cannot use {SOURCES[new_source]}: {e}")
+        engine.set_broker(broker)
+        _state["source_error"] = None
+        _state["error"] = None
+        _state["signals"] = []
+    saved = save_settings(body)
+    bg.add_task(_refresh_after_settings)
+    return saved
+
+
+def _refresh_after_settings():
+    try:
+        engine.ensure_backtests(load_settings()["watchlist"])
+    except Exception:
+        log.exception("backtests after settings change failed")
+    do_scan()
+
+
+_catalog_cache: dict = {"at": 0.0, "rows": None}
+
+
+@app.get("/api/universe/categories")
+def universe_categories():
+    import time as _t
+    if _catalog_cache["rows"] is None or _t.time() - _catalog_cache["at"] > 3600:
+        _catalog_cache["rows"] = categories.catalog()
+        _catalog_cache["at"] = _t.time()
+    return {"categories": _catalog_cache["rows"], "indices": list(universe.INDICES)}
+
+
+@app.get("/api/universe/search")
+def universe_search(q: str, limit: int = 12, fno_only: bool = False):
+    return {"results": categories.search(q, min(limit, 50), fno_only)}
+
+
+@app.post("/api/universe/preview")
+def universe_preview(body: dict):
+    wl = resolve_watchlist(body)
+    lots = universe.nse_lots()
+    return {"count": len(wl), "symbols": [{"symbol": s, "lot_size": lots.get(s)} for s in wl]}
+
+
+@app.get("/api/journal")
+def journal():
+    j = Journal()
+    return _clean({"summary": j.summary(), "rows": j.rows(300)})
+
+
+class TakenRequest(BaseModel):
+    id: str
+    taken: bool
+    note: str = ""
+
+
+@app.post("/api/journal/taken")
+def journal_taken(req: TakenRequest):
+    Journal().mark_taken(req.id, req.taken, req.note)
+    return {"ok": True}
+
+
+# Serve the built React app (web/dist) when present, so one process serves everything.
+_dist = Path(__file__).resolve().parents[2] / "web" / "dist"
+if _dist.exists():
+    app.mount("/assets", StaticFiles(directory=_dist / "assets"), name="assets")
+
+    @app.get("/{path:path}", include_in_schema=False)
+    def spa(path: str):
+        """Serve real files from web/dist; any other non-API path gets index.html so the React router
+        can handle it (e.g. refreshing /settings)."""
+        if path.startswith("api/"):
+            raise HTTPException(404, "Not Found")
+        file = (_dist / path).resolve()
+        if path and file.is_file() and _dist.resolve() in file.parents:
+            return FileResponse(file)
+        return FileResponse(_dist / "index.html")

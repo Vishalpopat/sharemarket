@@ -1,0 +1,354 @@
+import math
+from datetime import datetime
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from src import backtest, indicators as ind, scoring
+from src.backtest import Trade
+from src.options import greeks, implied_vol, price
+from src.options.mapper import map_signal, upcoming_expiries
+from src.marketdata import universe
+from src.strategies import ALL, add_regime
+from src.strategies.base import Signal
+
+IST = "Asia/Kolkata"
+
+
+def daily(closes, spread=1.0):
+    idx = pd.date_range("2024-01-01", periods=len(closes), freq="B", tz=IST)
+    c = np.asarray(closes, dtype=float)
+    o = np.r_[c[0], c[:-1]]
+    return pd.DataFrame({"open": o, "high": np.maximum(o, c) + spread, "low": np.minimum(o, c) - spread,
+                         "close": c, "volume": 1000.0}, index=idx)
+
+
+def sig(df, i, direction=1, entry=None, stop=None, **kw):
+    entry = entry if entry is not None else df["close"].iloc[i]
+    return Signal(strategy="t", symbol="NIFTY", style=kw.pop("style", "positional"), interval="1d",
+                  direction=direction, bar_time=df.index[i], bar_index=i, entry=entry,
+                  stop=stop if stop is not None else entry - direction * 10, **kw)
+
+
+# ---------------------------------------------------------------- indicators
+
+def test_rsi_extremes():
+    assert ind.rsi(pd.Series(np.arange(1, 40, dtype=float))).iloc[-1] == 100
+    assert ind.rsi(pd.Series(np.arange(40, 1, -1, dtype=float))).iloc[-1] == pytest.approx(0)
+
+
+def test_sma_ema_reference():
+    s = pd.Series([1, 2, 3, 4, 5], dtype=float)
+    assert ind.sma(s, 3).iloc[-1] == 4
+    assert ind.ema(s, 3).iloc[-1] == pytest.approx(4.0625)  # alpha=0.5 recursive from 1
+
+
+def test_atr_constant_range():
+    df = daily([100] * 30, spread=2)
+    assert ind.atr(df, 14).iloc[-1] == pytest.approx(4)
+
+
+def test_indicators_are_causal():
+    """Appending future bars must not change any indicator value on earlier bars."""
+    rng = np.random.default_rng(1)
+    df = daily(100 + rng.normal(0, 1, 300).cumsum())
+    short = df.iloc[:200]
+    for f in (lambda d: ind.rsi(d["close"]), lambda d: ind.macd(d["close"])["hist"], lambda d: ind.atr(d),
+              lambda d: ind.adx(d)["adx"], lambda d: ind.supertrend(d)["supertrend"],
+              lambda d: ind.bollinger(d["close"])["upper"], lambda d: ind.donchian(d)["upper"]):
+        pd.testing.assert_series_equal(f(short), f(df).iloc[:200], check_names=False)
+
+
+def test_signals_are_causal():
+    rng = np.random.default_rng(7)
+    df = daily(1000 + rng.normal(0, 8, 600).cumsum(), spread=5)
+    for name in ("ema_pullback", "bb_squeeze_breakout", "donchian_breakout", "rsi2_reversion"):
+        s = ALL[name]
+        full = {(x.bar_time, x.direction, round(x.entry, 6)) for x in s.generate(add_regime(df), "X")}
+        part = {(x.bar_time, x.direction, round(x.entry, 6)) for x in s.generate(add_regime(df.iloc[:400]), "X")}
+        assert part == {k for k in full if k[0] <= df.index[399]}, name
+
+
+# ---------------------------------------------------------------- backtester
+
+def test_long_hits_t2():
+    df = daily([100, 100, 100] + list(range(101, 140)), spread=0.5)
+    t = backtest.simulate(df, sig(df, 2, entry=100, stop=95, entry_type="market"), 0)
+    assert t.exit_reason == "target2" and t.hit_t1
+    assert t.r == pytest.approx(1.5)  # half at 1R, half at 2R
+
+
+def test_stop_is_assumed_first_when_bar_touches_both():
+    df = daily([100, 100, 100, 100], spread=0.5)
+    df.iloc[3, df.columns.get_loc("high")] = 120
+    df.iloc[3, df.columns.get_loc("low")] = 80
+    t = backtest.simulate(df, sig(df, 1, entry=100, stop=95, entry_type="market"), 0)
+    assert t.exit_reason == "stop" and t.r == pytest.approx(-1)
+
+
+def test_stop_entry_cancelled_if_stop_hit_first():
+    df = daily([100, 100, 90, 89, 88], spread=0.5)
+    s = sig(df, 1, entry=105, stop=95, entry_type="stop", valid_bars=3)
+    assert backtest.simulate(df, s, 0) is None
+
+
+def test_breakeven_after_t1():
+    df = daily([100, 100, 106, 112, 100, 95], spread=0.2)
+    t = backtest.simulate(df, sig(df, 1, entry=100, stop=90, entry_type="market"), 0)
+    assert t.hit_t1 and t.exit_reason == "breakeven"
+    assert t.r == pytest.approx(0.5)
+
+
+def test_costs_reduce_r():
+    df = daily([100, 100, 100] + list(range(101, 140)), spread=0.5)
+    t = backtest.simulate(df, sig(df, 2, entry=100, stop=95, entry_type="market"), 0.001)
+    assert t.r == pytest.approx(1.5 - 0.1 / 5)
+
+
+def test_intraday_closes_same_day():
+    idx = pd.date_range("2024-01-02 09:15", "2024-01-02 15:25", freq="5min", tz=IST)
+    df = pd.DataFrame({"open": 100.0, "high": 100.5, "low": 99.5, "close": 100.0, "volume": 1.0}, index=idx)
+    s = Signal("t", "NIFTY", "intraday", "5m", 1, idx[5], 5, 100.0, 95.0, entry_type="market", max_hold_bars=500)
+    t = backtest.simulate(df, s, 0)
+    assert t.exit_reason == "eod" and pd.Timestamp(t.exit_time).time() <= pd.Timestamp("15:15").time()
+
+
+# ---------------------------------------------------------------- scoring
+
+def _trades(sym, regime, wins, losses):
+    mk = lambda r: Trade("s", sym, 1, regime, "", "2024-01-01", "", 0, 0, 0, r, "", 1, False)
+    return [mk(1.0)] * wins + [mk(-1.0)] * losses
+
+
+def test_small_samples_are_shrunk():
+    pool = _trades("A", "up", 50, 50) + _trades("B", "up", 4, 0)
+    c = scoring.estimate(pool, "B", "up")
+    assert 0.5 < c.probability < 0.7  # 4/4 wins must not read as 100%
+    assert c.symbol_trades == 4 and c.grade == "Low sample"
+
+
+def test_large_samples_dominate():
+    pool = _trades("A", "up", 140, 60)
+    assert scoring.estimate(pool, "A", "up").probability == pytest.approx(0.7, abs=0.02)
+
+
+# ---------------------------------------------------------------- options
+
+def test_put_call_parity():
+    s, k, t, v, r = 22000, 22100, 7 / 365, 0.14, 0.065
+    assert price(s, k, t, v, "CE") - price(s, k, t, v, "PE") == pytest.approx(s - k * math.exp(-r * t), abs=1e-6)
+
+
+def test_implied_vol_roundtrip():
+    p = price(22000, 22000, 10 / 365, 0.17, "CE")
+    assert implied_vol(p, 22000, 22000, 10 / 365, "CE") == pytest.approx(0.17, abs=1e-4)
+
+
+def test_atm_delta_near_half():
+    assert greeks(22000, 22000, 7 / 365, 0.14, "CE")["delta"] == pytest.approx(0.5, abs=0.05)
+
+
+def test_expiry_rules():
+    from datetime import date
+    nifty = upcoming_expiries(universe.INDICES["NIFTY"], date(2026, 12, 4))
+    assert all(d.weekday() == 1 for d in nifty) and nifty[0] == date(2026, 12, 8)
+    bn = upcoming_expiries(universe.INDICES["BANKNIFTY"], date(2026, 12, 4))
+    assert bn[0] == date(2026, 12, 29)  # last Tuesday of December
+
+
+def test_mapper_levels_and_sizing():
+    df = daily(np.linspace(21000, 22000, 60), spread=50)
+    s = Signal("t", "NIFTY", "positional", "1d", 1, df.index[-1], 59, 22000.0, 21800.0, max_hold_bars=10)
+    o = map_signal(s, 22000.0, df["close"], 14.0, datetime(2026, 12, 4, 10, 0), 200000, 0.01)
+    assert o.option_type == "CE" and o.strike == 21950  # one strike ITM
+    assert o.premium_stop < o.premium_entry < o.premium_t1 < o.premium_t2
+    assert o.lots is not None and o.max_loss <= 2000 + 1e-6
+
+
+# ---------------------------------------------------------------- mStock helpers
+
+def test_totp_rfc6238_vectors():
+    import base64
+    from src.brokers.mstock.auth import totp_now
+    sec = base64.b32encode(b"12345678901234567890").decode()
+    assert totp_now(sec, at=59, digits=8) == "94287082"
+    assert totp_now(sec, at=1111111109, digits=8) == "07081804"
+
+
+def test_mstock_candle_parsing_treats_stamps_as_ist():
+    from src.brokers.mstock import MStockBase
+    a = MStockBase.candles_from_rows([["2025-01-06T09:45:00+05", 1, 2, 0.5, 1.5, 100]])  # Type A style
+    b = MStockBase.candles_from_rows([["2025-02-01 09:45", 1, 2, 0.5, 1.8, 100]])        # Type B style
+    assert str(a.index[0]) == "2025-01-06 09:45:00+05:30" and a["close"].iloc[0] == 1.5
+    assert str(b.index[0]) == "2025-02-01 09:45:00+05:30" and b["close"].iloc[0] == 1.8
+
+
+def test_category_resolution_any_vs_all(monkeypatch):
+    from src.marketdata import categories as c
+    fake = {"FNO": {"SBIN", "HDFCBANK", "TCS"}, "BANKS": {"SBIN", "HDFCBANK", "YESBANK_X"}}
+    monkeypatch.setattr(c, "all_categories", lambda: [c.Category("FNO", "", "", "fno"), c.Category("BANKS", "", "", "banks")])
+    monkeypatch.setattr(c, "members", lambda cat: fake[cat.key])
+    monkeypatch.setattr(c, "fno_stocks", lambda: fake["FNO"])
+    assert c.resolve_stocks(["FNO", "BANKS"], "all") == ["HDFCBANK", "SBIN"]
+    assert c.resolve_stocks(["FNO", "BANKS"], "any", fno_only=False) == ["HDFCBANK", "SBIN", "TCS", "YESBANK_X"]
+    assert c.resolve_stocks(["BANKS"], "any", fno_only=True) == ["HDFCBANK", "SBIN"]
+
+
+def test_type_b_error_detection():
+    from src.brokers.mstock import MStockTypeB, MStockTypeA
+    assert MStockTypeB._is_error(None, {"status": "false"}) and not MStockTypeB._is_error(None, {"status": "True"})
+    assert MStockTypeA._is_error(None, {"status": "error"}) and not MStockTypeA._is_error(None, {"status": "success"})
+
+
+def test_mstock_login_is_single_flight_and_pauses_after_failure(monkeypatch):
+    """Many threads needing a session must cause at most one login attempt; a failure pauses retries."""
+    import threading
+    from src.brokers.mstock import MStockTypeA
+    from src.brokers.mstock import common
+    monkeypatch.setattr(common, "load_session", lambda *a: None)
+    c = MStockTypeA("key1234", "user", "pw", totp_secret="JBSWY3DPEHPK3PXP")
+    calls = []
+
+    def failing_login(code):
+        calls.append(code)
+        raise common.MStockError("Your account is not allowed to login (MACM-RESTRICTED)")
+
+    monkeypatch.setattr(c, "_do_login", failing_login)
+    errors = []
+
+    def worker():
+        try:
+            c.login()
+        except Exception as e:
+            errors.append(e)
+
+    threads = [threading.Thread(target=worker) for _ in range(20)]
+    [t.start() for t in threads]
+    [t.join() for t in threads]
+    assert len(calls) == 1 and len(errors) == 20
+    assert "paused" in str(errors[-1]) or "RESTRICTED" in str(errors[-1])
+
+
+class _FakeResp:
+    def __init__(self, body, status=200):
+        self._b, self.status_code, self.headers = body, status, {"content-type": "application/json"}
+
+    def json(self):
+        return self._b
+
+    def raise_for_status(self):
+        pass
+
+
+def _capture(monkeypatch, client, responses):
+    sent = []
+
+    def fake_request(method, url, data=None, json=None, params=None, headers=None, timeout=None):
+        sent.append({"url": url, "form": data, "json": json, "headers": dict(headers)})
+        return _FakeResp(responses[len(sent) - 1])
+
+    monkeypatch.setattr(client.http, "request", fake_request)
+    return sent
+
+
+def test_type_b_login_requests_match_docs(monkeypatch):
+    """docs/v1/typeB/User: login = JSON {clientcode,password,totp,state} without X-PrivateKey;
+    verifytotp = JSON {refreshToken,totp} with X-PrivateKey."""
+    from src.brokers.mstock import MStockTypeB
+    from src.brokers.mstock import common
+    monkeypatch.setattr(common, "load_session", lambda *a: None)
+    monkeypatch.setattr(common, "save_session", lambda *a: None)
+    c = MStockTypeB("KEYB1234", "MA0000001", "pw", None)
+    sent = _capture(monkeypatch, c, [
+        {"status": "true", "data": {"jwtToken": "REFRESH", "refreshToken": ""}},
+        {"status": True, "data": {"jwtToken": "ACCESS"}},
+    ])
+    c.login("123456")
+    login, totp = sent
+    assert login["url"].endswith("/openapi/typeb/connect/login")
+    assert login["json"] == {"clientcode": "MA0000001", "password": "pw", "totp": "", "state": ""}
+    assert "X-PrivateKey" not in login["headers"] and login["headers"]["X-Mirae-Version"] == "1"
+    assert totp["url"].endswith("/openapi/typeb/session/verifytotp")
+    assert totp["json"] == {"refreshToken": "REFRESH", "totp": "123456"}
+    assert totp["headers"]["X-PrivateKey"] == "KEYB1234" and "Authorization" not in totp["headers"]
+    assert c.access_token == "ACCESS"
+
+
+def test_type_a_login_requests_match_docs(monkeypatch):
+    """docs/v1/typeA/User: login = form {username,password}; verifytotp = form {api_key,totp}."""
+    from src.brokers.mstock import MStockTypeA
+    from src.brokers.mstock import common
+    monkeypatch.setattr(common, "load_session", lambda *a: None)
+    monkeypatch.setattr(common, "save_session", lambda *a: None)
+    c = MStockTypeA("KEYA1234", "MA0000001", "pw", None)
+    sent = _capture(monkeypatch, c, [{"status": "success", "data": {}}, {"status": "success", "data": {"access_token": "AT"}}])
+    c.login("654321")
+    assert sent[0]["url"].endswith("/openapi/typea/connect/login") and sent[0]["form"] == {"username": "MA0000001", "password": "pw"}
+    assert sent[1]["url"].endswith("/openapi/typea/session/verifytotp") and sent[1]["form"] == {"api_key": "KEYA1234", "totp": "654321"}
+    assert "X-PrivateKey" not in sent[0]["headers"] and c.access_token == "AT"
+
+
+# ---------------------------------------------------------------- paper trades
+
+def _row(option=True, direction=1):
+    sig = {"symbol": "NIFTY", "strategy": "t", "style": "positional", "direction": direction,
+           "stop": 21800.0, "target1": 22200.0, "target2": 22400.0}
+    opt = {"option_type": "CE", "strike": 22000.0, "expiry": "2026-12-29", "iv": 0.14, "lot_size": 65, "lots": 2,
+           "premium_entry": 250.0, "premium_stop": 170.0, "premium_t1": 340.0, "premium_t2": 430.0} if option else None
+    return {"id": "x", "spot": 22000.0, "signal": sig, "option": opt}
+
+
+def test_paper_option_trade_lifecycle(tmp_path):
+    from src import paper
+    book = paper.PaperBook(tmp_path / "p.db")
+    tid = book.open_from_signal(_row(), entry_price=245.0)
+    t = book.get(tid)
+    assert t["qty"] == 130 and t["instrument"] == "OPTION"
+    now = datetime(2026, 12, 10, 11, 0)
+    up = paper.mark(t, 22300.0, now)
+    assert up["price_source"] == "model" and up["pnl"] > 0 and up["level_status"] == "T1 hit"
+    assert up["buy_value"] == 245.0 * 130
+    down = paper.mark(t, 21750.0, now)
+    assert down["pnl"] < 0 and down["level_status"] == "SL hit"
+    book.close(tid, 300.0)
+    closed = paper.mark(book.get(tid), None, now)
+    assert closed["status"] == "closed" and closed["pnl"] == round((300 - 245) * 130, 2)
+    s = paper.summary([closed])
+    assert s["realized_pnl"] == closed["pnl"] and s["win_rate"] == 1.0
+    import pytest as _p
+    with _p.raises(ValueError):
+        book.close(tid, 1.0)  # already closed
+
+
+def test_paper_short_stock_pnl(tmp_path):
+    from src import paper
+    book = paper.PaperBook(tmp_path / "p.db")
+    row = _row(option=False, direction=-1)
+    row["signal"].update(stop=22200.0, target1=21800.0, target2=21600.0)
+    tid = book.open_from_signal(row, qty=10)
+    m = paper.mark(book.get(tid), 21900.0, datetime(2026, 12, 10, 11, 0))
+    assert m["instrument"] == "STOCK" and m["pnl"] == 1000.0 and m["r_now"] == 0.5
+
+
+def test_paper_mark_has_no_phantom_pnl_from_rounding(tmp_path):
+    """A just-opened option position marked at the same model price must show ~0 P&L."""
+    from src import paper
+    from src.options import price as bs
+    book = paper.PaperBook(tmp_path / "p.db")
+    row = _row()
+    row["option"].update(strike=22000.0, iv=0.14, expiry="2026-12-29")
+    now = datetime(2026, 12, 10, 11, 0)
+    years = (datetime(2026, 12, 29, 15, 30) - now).total_seconds() / (365 * 86400)
+    model = bs(22000.0, 22000.0, years, 0.14, "CE")
+    tid = book.open_from_signal(row, entry_price=paper.to_tick(model))
+    m = paper.mark(book.get(tid), 22000.0, now)
+    assert m["pnl"] == 0.0 and m["current_price"] == paper.to_tick(model)
+
+
+def test_paper_entries_snap_to_tick_and_persist(tmp_path):
+    """Off-grid option entries are stored on the ₹0.05 grid, and trades survive reopening the book."""
+    from src import paper
+    db = tmp_path / "p.db"
+    tid = paper.PaperBook(db).open_from_signal(_row(), entry_price=2.91)
+    assert paper.PaperBook(db).get(tid)["entry_price"] == 2.90  # new book instance = app restart

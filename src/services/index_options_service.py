@@ -27,7 +27,10 @@ from ..data.stock_lists import FNO_INDICES
 
 
 class IndexOptionsAnalyzer:
-    """Analyzes index options and suggests Call/Put strategies"""
+    """Analyzes index options and suggests Call/Put strategies.
+
+    Deprecated: superseded by the backtested signal engine (src/engine.py, web dashboard).
+    """
     
     def __init__(self):
         """Initialize the Index Options Analyzer"""
@@ -73,8 +76,8 @@ class IndexOptionsAnalyzer:
         except Exception as e:
             logger.debug(f"Error fetching VIX: {e}")
         
-        # Simulate VIX based on typical market conditions
-        return np.random.uniform(12, 22)
+        # Neutral value when VIX can't be fetched (previously a random number).
+        return 15.0
     
     def _determine_market_sentiment(self, vix: float) -> str:
         """Determine market sentiment based on VIX"""
@@ -202,8 +205,8 @@ class IndexOptionsAnalyzer:
         except Exception as e:
             logger.debug(f"Error fetching data for {symbol}: {e}")
         
-        # Simulate index data with realistic negative bias for testing
-        return self._simulate_index_data()
+        # No data -> no analysis. (A simulated, negatively biased series used to be returned here.)
+        return None
     
     def _simulate_index_data(self, negative_bias: bool = True) -> pd.DataFrame:
         """Simulate index data with realistic market conditions"""
