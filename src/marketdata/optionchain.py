@@ -38,7 +38,10 @@ DIR = Path(__file__).resolve().parents[2] / "data" / "optionchain"
 SUMMARY = DIR / "summary.parquet"
 MISSING = DIR / "no_file_dates.txt"      # holidays / weekends that have no bhavcopy
 URL = "https://nsearchives.nseindia.com/content/fo/BhavCopy_NSE_FO_0_0_0_{d:%Y%m%d}_F_0000.csv.zip"
-FIRST_DAY = date(2024, 7, 8)
+# Before 8 Jul 2024 NSE published the same data in an older layout at a different address.
+OLD_URL = "https://nsearchives.nseindia.com/content/historical/DERIVATIVES/{y}/{mon}/fo{dd}{mon}{y}bhav.csv.zip"
+NEW_FORMAT_FROM = date(2024, 7, 8)
+FIRST_DAY = date(2011, 1, 3)
 _HEADERS = {"User-Agent": "Mozilla/5.0"}
 _lock = threading.Lock()
 
@@ -187,19 +190,120 @@ def _chain_path(day: date) -> Path:
     return CHAINS / f"{day.isoformat()}.parquet"
 
 
+STOCK_CHAINS = DIR / "stock_chains"
+STOCK_STRIKE_BAND = 0.15   # keep stock strikes within +/-15% of spot (wide enough to price exits after big moves)
+STOCK_MAX_DAYS = 70
+
+
+def extract_stock_chains(raw: pd.DataFrame, day: date) -> pd.DataFrame:
+    """Strike-level rows for stock options near the money (for replaying stock setups on real premiums).
+    Expects the current column layout (old files are converted first)."""
+    df = raw.copy()
+    df.columns = [c.strip() for c in df.columns]
+    df = df[(df["FinInstrmTp"] == "STO") & df["OptnTp"].isin(["CE", "PE"])]
+    exp = pd.to_datetime(df["XpryDt"]).dt.date
+    df = df[(exp >= day) & (exp <= day + timedelta(days=STOCK_MAX_DAYS))]
+    strike = pd.to_numeric(df["StrkPric"], errors="coerce")
+    spot = pd.to_numeric(df["UndrlygPric"], errors="coerce")
+    df = df[(strike - spot).abs() <= STOCK_STRIKE_BAND * spot]
+    num = lambda c: pd.to_numeric(df[c], errors="coerce").astype("float32")
+    return pd.DataFrame({
+        "date": pd.Timestamp(day), "symbol": df["TckrSymb"].astype(str).str.strip(),
+        "expiry": pd.to_datetime(df["XpryDt"]), "strike": num("StrkPric"), "cp": df["OptnTp"],
+        "settle": num("SttlmPric"), "close": num("ClsPric"), "oi": num("OpnIntrst"),
+        "volume": num("TtlTradgVol"), "spot": num("UndrlygPric"), "lot": num("NewBrdLotQty"),
+    }).reset_index(drop=True)
+
+
+def _stock_chain_path(day: date) -> Path:
+    return STOCK_CHAINS / f"{day.isoformat()}.parquet"
+
+
+def load_stock_chain(day: date) -> pd.DataFrame:
+    p = _stock_chain_path(day)
+    return read_parquet_retry(p) if p.exists() else pd.DataFrame()
+
+
+def stock_chain_days() -> list[date]:
+    return sorted(date.fromisoformat(p.stem) for p in STOCK_CHAINS.glob("????-??-??.parquet")) if STOCK_CHAINS.exists() else []
+
+
+_spot_cache: dict = {}
+
+
+def _spot_lookup() -> dict[str, pd.Series]:
+    """Daily closes from the candle cache, used as the underlying price for old-format files
+    (which have no underlying-price column). Loaded once per process."""
+    if not _spot_cache:
+        from .store import ROOT as CANDLES
+        for f in (CANDLES / "yahoo").glob("*_1d.parquet"):
+            try:
+                c = pd.read_parquet(f)["close"]
+                idx = pd.DatetimeIndex(c.index)
+                c.index = (idx.tz_localize(None) if idx.tz is not None else idx).normalize()
+                _spot_cache[f.name[:-len("_1d.parquet")].replace("_", "&")] = c
+            except Exception:
+                continue
+    return _spot_cache
+
+
+def convert_old_format(raw: pd.DataFrame, day: date) -> pd.DataFrame:
+    """Map the pre-Jul-2024 bhavcopy layout onto the current one so the same summariser works."""
+    df = raw.copy()
+    df.columns = [c.strip() for c in df.columns]
+    df = df[df["INSTRUMENT"].astype(str).str.strip().isin(["OPTIDX", "OPTSTK", "FUTIDX", "FUTSTK"])]
+    kind = df["INSTRUMENT"].str.strip().map({"OPTIDX": "IDO", "OPTSTK": "STO", "FUTIDX": "IDF", "FUTSTK": "STF"})
+    sym = df["SYMBOL"].astype(str).str.strip()
+    out = pd.DataFrame({
+        "TckrSymb": sym, "FinInstrmTp": kind,
+        "XpryDt": pd.to_datetime(df["EXPIRY_DT"].astype(str).str.strip(), format="%d-%b-%Y").dt.strftime("%Y-%m-%d"),
+        "StrkPric": df["STRIKE_PR"], "OptnTp": df["OPTION_TYP"].astype(str).str.strip().replace("XX", ""),
+        "OpnPric": df["OPEN"], "HghPric": df["HIGH"], "LwPric": df["LOW"], "ClsPric": df["CLOSE"],
+        "SttlmPric": df["SETTLE_PR"], "OpnIntrst": df["OPEN_INT"], "ChngInOpnIntrst": df["CHG_IN_OI"],
+        "TtlTradgVol": df["CONTRACTS"], "NewBrdLotQty": np.nan,
+    })
+    # Underlying price. Indices: the cached index close (indices are never split-adjusted). Stocks: the
+    # near-month futures close. Yahoo's stock history is adjusted for later splits/bonuses, so it is on
+    # a different scale from that day's strikes; the future trades on the real scale.
+    spots = _spot_lookup()
+    ts = pd.Timestamp(day)
+    und = {}
+    for s_ in sym.unique():
+        series = spots.get(s_)
+        if s_ in TICKER_MAP and series is not None and ts in series.index:
+            und[s_] = float(series.loc[ts])
+    futs = out[out["FinInstrmTp"].isin(["IDF", "STF"])].sort_values("XpryDt").drop_duplicates("TckrSymb")
+    for s_, px in zip(futs["TckrSymb"], futs["ClsPric"]):
+        und.setdefault(s_, float(px))
+    out["UndrlygPric"] = out["TckrSymb"].map(und)
+    return out.reset_index(drop=True)
+
+
 def fetch_day(day: date, session: Optional[requests.Session] = None) -> Optional[pd.DataFrame]:
     """Download one day: store its index chains and return its per-underlying summary.
     None when NSE has no file (holiday) for that date."""
     http = session or requests.Session()
-    r = http.get(URL.format(d=day), headers=_HEADERS, timeout=40)
+    old = day < NEW_FORMAT_FROM
+    url = OLD_URL.format(y=day.year, mon=day.strftime("%b").upper(), dd=day.strftime("%d")) if old else URL.format(d=day)
+    r = http.get(url, headers=_HEADERS, timeout=40)
     if r.status_code == 404:
         return None
     r.raise_for_status()
     with zipfile.ZipFile(io.BytesIO(r.content)) as z:
         name = next(n for n in z.namelist() if n.endswith(".csv"))
         raw = pd.read_csv(z.open(name), low_memory=False)
+    STOCK_CHAINS.mkdir(parents=True, exist_ok=True)
+    if old:
+        raw = convert_old_format(raw, day)
+        write_parquet_atomic(extract_stock_chains(raw, day), _stock_chain_path(day), index=False)
+        write_parquet_atomic(extract_chains(raw, day), _chain_path(day), index=False)
+        summary = summarise(raw, day)
+        # Stocks' underlying came from their future, so their basis is not measurable here.
+        summary.loc[~summary["symbol"].isin(list(TICKER_MAP.values())), "basis_pct"] = np.nan
+        return summary
     CHAINS.mkdir(parents=True, exist_ok=True)
     write_parquet_atomic(extract_chains(raw, day), _chain_path(day), index=False)
+    write_parquet_atomic(extract_stock_chains(raw, day), _stock_chain_path(day), index=False)
     return summarise(raw, day)
 
 
@@ -224,7 +328,8 @@ def _missing_dates() -> set[str]:
 
 def pending_dates(until: Optional[date] = None) -> list[date]:
     summarised = set(load_summary()["date"].dt.date) if SUMMARY.exists() else set()
-    have = summarised & set(chain_days())  # a day is complete only with both its summary and its chains
+    # a day is complete only with its summary, its index chains and its stock chains
+    have = summarised & set(chain_days()) & set(stock_chain_days())
     skip = _missing_dates()
     until = until or date.today()
     d, out = FIRST_DAY, []
@@ -254,8 +359,11 @@ def _acquire_file_lock() -> bool:
     return True
 
 
-def update(until: Optional[date] = None, pause: float = 1.0, on_progress: Optional[Callable] = None) -> int:
-    """Fetch every missing trading day up to `until`, politely (one file per `pause` seconds)."""
+def update(until: Optional[date] = None, pause: float = 0.5, workers: int = 3,
+           on_progress: Optional[Callable] = None) -> int:
+    """Fetch every missing trading day up to `until`. `workers` downloads run in parallel, each waiting
+    `pause` seconds between files; if NSE starts refusing or erroring, everyone backs off."""
+    from concurrent.futures import ThreadPoolExecutor, as_completed
     if not _lock.acquire(blocking=False):
         return 0
     if not _acquire_file_lock():
@@ -264,35 +372,53 @@ def update(until: Optional[date] = None, pause: float = 1.0, on_progress: Option
         log.info("option-chain update already running in another process")
         return 0
     added = 0
+    backoff = {"until": 0.0}
     try:
         days = pending_dates(until)
         progress.update(running=True, done=0, total=len(days), error=None)
         DIR.mkdir(parents=True, exist_ok=True)
-        http = requests.Session()
-        batch: list[pd.DataFrame] = []
         today = date.today()
-        for i, d in enumerate(days):
-            progress.update(current=d.isoformat(), done=i)
-            try:
-                s = fetch_day(d, http)
-            except Exception as e:
-                log.warning("bhavcopy %s failed: %s", d, e)
-                progress["error"] = f"{d}: {e}"
-                time.sleep(pause * 3)
-                continue
-            if s is None:
-                if (today - d).days > 3:  # don't permanently skip days that may be published late
-                    with open(MISSING, "a") as fh:
-                        fh.write(d.isoformat() + "\n")
-            elif not s.empty:
-                batch.append(s)
-                added += 1
-            if len(batch) >= 20 or (i == len(days) - 1 and batch):
-                _append(batch)
-                batch = []
-            if on_progress:
-                on_progress(i + 1, len(days))
-            time.sleep(pause)
+        local = threading.local()
+
+        def job(d: date):
+            if not hasattr(local, "http"):
+                local.http = requests.Session()
+            for attempt in range(4):
+                wait = backoff["until"] - time.time()
+                if wait > 0:
+                    time.sleep(wait)
+                try:
+                    res = fetch_day(d, local.http)
+                    time.sleep(pause)
+                    return d, res, None
+                except Exception as e:  # rate limited / server error: back off everyone, then retry
+                    backoff["until"] = time.time() + 10 * (attempt + 1)
+                    err = e
+            return d, None, err
+
+        batch: list[pd.DataFrame] = []
+        done = 0
+        with ThreadPoolExecutor(max_workers=workers) as ex:
+            futures = [ex.submit(job, d) for d in days]
+            for fut in as_completed(futures):
+                d, s_, err = fut.result()
+                done += 1
+                progress.update(current=d.isoformat(), done=done)
+                if err is not None:
+                    log.warning("bhavcopy %s failed: %s", d, err)
+                    progress["error"] = f"{d}: {err}"
+                elif s_ is None:
+                    if (today - d).days > 3:  # don't permanently skip days that may be published late
+                        with open(MISSING, "a") as fh:
+                            fh.write(d.isoformat() + "\n")
+                elif not s_.empty:
+                    batch.append(s_)
+                    added += 1
+                if len(batch) >= 40:
+                    _append(batch)
+                    batch = []
+                if on_progress:
+                    on_progress(done, len(days))
         if batch:
             _append(batch)
         progress.update(done=len(days))

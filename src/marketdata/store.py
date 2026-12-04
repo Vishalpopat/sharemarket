@@ -12,7 +12,10 @@ from .fileio import read_parquet_retry, write_parquet_atomic
 ROOT = Path(__file__).resolve().parents[2] / "data" / "candles"
 
 # How far back each interval can usefully go on the free sources.
+# What scans and normal backtests read (keeps them fast).
 DEFAULT_LOOKBACK = {"1m": 7, "5m": 59, "15m": 59, "1h": 700, "1d": 365 * 6}
+# The most history a caller may ask for (research). Intraday is capped by what free sources serve.
+HISTORY_MAX = {"1m": 7, "5m": 59, "15m": 59, "1h": 700, "1d": 365 * 30}
 
 MARKET_OPEN = time(9, 15)
 MARKET_CLOSE = time(15, 30)
@@ -60,7 +63,7 @@ class CandleStore:
         """Return candles for the last `days` days, fetching only what the cache is missing."""
         days = days or DEFAULT_LOOKBACK[interval]
         end = now_ist()
-        start = end - timedelta(days=min(days, DEFAULT_LOOKBACK[interval]))
+        start = end - timedelta(days=min(days, HISTORY_MAX[interval]))
         cached = load_cached(symbol, interval, self.broker.name)
 
         if refresh:
@@ -92,3 +95,20 @@ def drop_incomplete_bar(df: pd.DataFrame, interval: str) -> pd.DataFrame:
     if last + timedelta(minutes=minutes) > now:
         return df.iloc[:-1]
     return df
+
+
+def backfill_daily(broker: BrokerClient, symbols: list[str], years: int = 30, workers: int = 8) -> dict[str, str]:
+    """Fetch as much daily history as the source has (up to `years`) into the cache.
+    Returns symbol -> first cached date (or an error message)."""
+    from concurrent.futures import ThreadPoolExecutor
+    store = CandleStore(broker)
+
+    def one(sym: str) -> tuple[str, str]:
+        try:
+            df = store.get(sym, "1d", days=365 * years)
+            return sym, df.index[0].date().isoformat() if len(df) else "no data"
+        except Exception as e:  # keep going for the other symbols
+            return sym, f"error: {e}"
+
+    with ThreadPoolExecutor(max_workers=workers) as ex:
+        return dict(ex.map(one, symbols))

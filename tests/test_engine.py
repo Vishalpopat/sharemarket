@@ -408,3 +408,58 @@ def test_bitset_counting_matches_numpy():
     counts = _count_combos(np.vstack([_pack(a) for a in atoms]), np.array([[0, 1, -1], [0, 1, 2]]), _pack(mask)[None, :])
     assert counts[0, 0] == int((atoms[0] & atoms[1] & mask).sum())
     assert counts[1, 0] == int((atoms[0] & atoms[1] & atoms[2] & mask).sum())
+
+
+def test_snapshot_import_skips_personal_and_unsafe_paths(tmp_path, monkeypatch):
+    import zipfile
+    from src import snapshot
+    monkeypatch.setattr(snapshot, "DATA", tmp_path / "data")
+    z = tmp_path / "s.zip"
+    with zipfile.ZipFile(z, "w") as zf:
+        zf.writestr("candles/yahoo/NIFTY_1d.parquet", b"x")
+        zf.writestr("paper.db", b"personal")          # not in INCLUDE: must be skipped
+        zf.writestr("../evil.txt", b"x")              # path traversal: must be skipped
+    assert snapshot.import_(z) == 1
+    assert (tmp_path / "data/candles/yahoo/NIFTY_1d.parquet").exists()
+    assert not (tmp_path / "data/paper.db").exists() and not (tmp_path / "evil.txt").exists()
+
+
+# ---------------------------------------------------------------- option replay
+
+def test_stt_schedule_by_date():
+    from datetime import date
+    from src.research.option_replay import stt_rate
+    assert stt_rate(date(2015, 1, 1)) == 0.00017
+    assert stt_rate(date(2020, 1, 1)) == 0.0005
+    assert stt_rate(date(2024, 1, 1)) == 0.000625
+    assert stt_rate(date(2025, 1, 1)) == 0.001
+
+
+def test_option_price_never_below_intrinsic():
+    from src.research.option_replay import _fair
+    assert _fair(44.0, 893.9, 840.0, 1) >= (893.9 - 840.0) * 0.98   # stale settle below intrinsic is lifted
+    assert _fair(10.0, 100.0, 120.0, 1) == 10.0                      # OTM call keeps its price
+
+
+def test_pick_contract_uses_only_traded_itm_strikes(monkeypatch):
+    from datetime import date
+    from src.research import option_replay as R
+    chain = pd.DataFrame({
+        "symbol": "ABC", "cp": "CE", "expiry": pd.Timestamp("2020-02-27"), "spot": 100.0,
+        "strike": [90.0, 95.0, 100.0, 105.0], "settle": [11.0, 7.0, 3.0, 1.0], "volume": [5, 0, 9, 50],
+    })
+    monkeypatch.setattr(R, "_chain", lambda d, index: chain)
+    con = R.pick_contract("ABC", date(2020, 1, 10), 1, False, 30, 65, True, 0.05)
+    assert con["strike"] == 90.0  # 95 (target) untraded; 105 is OTM so never chosen; 90 is the nearest traded ITM
+
+
+def test_pick_contract_otm_and_atm(monkeypatch):
+    from datetime import date
+    from src.research import option_replay as R
+    chain = pd.DataFrame({
+        "symbol": "ABC", "cp": "CE", "expiry": pd.Timestamp("2020-02-27"), "spot": 100.0,
+        "strike": [90.0, 95.0, 100.0, 105.0], "settle": [11.0, 7.0, 3.0, 1.0], "volume": [5, 3, 9, 50],
+    })
+    monkeypatch.setattr(R, "_chain", lambda d, index: chain)
+    assert R.pick_contract("ABC", date(2020, 1, 10), 1, False, 30, 65, True, -0.05)["strike"] == 105.0  # OTM
+    assert R.pick_contract("ABC", date(2020, 1, 10), 1, False, 30, 65, True, 0.0)["strike"] == 100.0   # ATM

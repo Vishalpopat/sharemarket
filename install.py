@@ -4,6 +4,7 @@
     python install.py --offline    # Python packages from the local uv cache only (no download)
     python install.py --skip-web   # don't install/build the web UI
     python install.py --skip-tests # don't run the tests at the end
+    python install.py --snapshot data_snapshot_20261204.zip   # start with market data from another PC
 
 Steps: check Python 3.11+ -> create/reuse .venv -> install requirements.txt -> create .env from
 .env.example if missing -> npm install + build the UI (Node.js 18+) -> run tests.
@@ -43,6 +44,8 @@ def main() -> None:
     ap.add_argument("--offline", action="store_true", help="install only from the local uv cache")
     ap.add_argument("--skip-web", action="store_true", help="skip npm install/build")
     ap.add_argument("--skip-tests", action="store_true", help="skip the test run")
+    ap.add_argument("--snapshot", metavar="ZIP", help="restore market data exported on another PC "
+                                                       "(python -m src.snapshot export)")
     args = ap.parse_args()
 
     step("Checking Python")
@@ -84,6 +87,11 @@ def main() -> None:
     else:
         shutil.copyfile(example, env)
         print("   Created .env from .env.example. Fill in MSTOCK_* only if you use mStock; Yahoo needs nothing.")
+
+    if args.snapshot:
+        step("Restoring market data snapshot")
+        if run([VENV_PY, "-m", "src.snapshot", "import", Path(args.snapshot).resolve()]):
+            fail("snapshot restore failed")
 
     if not args.skip_web:
         step("Web UI (npm install + build)")

@@ -136,3 +136,6 @@ logs/
 node_modules/
 web/dist/
 .DS_Store
+
+# market-data snapshots for copying between PCs (never commit: personal + redistribution terms)
+data_snapshot_*.zip

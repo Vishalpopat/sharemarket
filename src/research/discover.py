@@ -324,9 +324,10 @@ def mine(ds: Dataset, min_disc: int, min_val: int, min_lift: float = 0.08) -> li
         r.setdefault("p_adjusted", None)
         v = r["validation"]
         beats = v["win_rate"] is not None and v["win_rate"] >= r["base_val"] + 0.05             and (v["day_win_rate"] or 0) >= r["base_val"] + 0.05
+        consistent = v.get("years_beating_base") is None or v["years"] < 2 or v["years_beating_base"] >= 0.6
         if v["n"] < min_val or r["p_value"] is None:
             r["status"] = "insufficient data"
-        elif r["p_adjusted"] < FDR and beats:
+        elif r["p_adjusted"] < FDR and beats and consistent:
             r["status"] = "validated"
         elif beats:
             r["status"] = "promising"
@@ -362,6 +363,16 @@ def _evaluate(ds, combo, names, key, split_name, dm, vm, base_d, base_v, nd, wd,
                 "_per_day": day_frame.to_numpy()}
 
     disc_s, val_s = stats(dm), stats(vm)
+    # Year-by-year consistency in the unseen period: share of years (with >= 5 trades) beating the base rate.
+    vmask = rule & vm
+    if vmask.any():
+        vy = pd.Series(hit[vmask].astype(float), index=pd.DatetimeIndex(ds.dates[vmask].astype("datetime64[ns]")).year)
+        g = vy.groupby(level=0).agg(["mean", "size"])
+        g = g[g["size"] >= 5]
+        val_s["years"] = int(len(g))
+        val_s["years_beating_base"] = round(float((g["mean"] >= base_v).mean()), 3) if len(g) else None
+    else:
+        val_s["years"], val_s["years_beating_base"] = 0, None
     per_day = val_s.pop("_per_day", None)
     disc_s.pop("_per_day", None)
     p = _day_level_p(per_day, base_v) if val_s["days"] >= MIN_VAL_DAYS else None
