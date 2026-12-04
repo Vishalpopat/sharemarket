@@ -1,0 +1,218 @@
+{
+ "GPT #1 momentum top decile -> CE": {
+  "all": {
+   "trades": 3942,
+   "days": 250,
+   "win_rate": 0.5594,
+   "avg_ret_pct": 3.034,
+   "avg_r": 0.385,
+   "day_win_rate": 0.684
+  },
+  "2006_2015": {
+   "trades": 1565,
+   "days": 120,
+   "win_rate": 0.5591,
+   "avg_ret_pct": 3.019,
+   "avg_r": 0.371,
+   "day_win_rate": 0.6333
+  },
+  "2016_2026": {
+   "trades": 2377,
+   "days": 130,
+   "win_rate": 0.5595,
+   "avg_ret_pct": 3.044,
+   "avg_r": 0.394,
+   "day_win_rate": 0.7308
+  },
+  "years_positive": "19/21"
+ },
+ "GPT #1 momentum bottom decile -> PE": {
+  "all": {
+   "trades": 3942,
+   "days": 250,
+   "win_rate": 0.4853,
+   "avg_ret_pct": -1.624,
+   "avg_r": 0.278,
+   "day_win_rate": 0.472
+  },
+  "2006_2015": {
+   "trades": 1565,
+   "days": 120,
+   "win_rate": 0.4907,
+   "avg_ret_pct": -1.878,
+   "avg_r": -0.177,
+   "day_win_rate": 0.4333
+  },
+  "2016_2026": {
+   "trades": 2377,
+   "days": 130,
+   "win_rate": 0.4817,
+   "avg_ret_pct": -1.456,
+   "avg_r": 0.574,
+   "day_win_rate": 0.5077
+  },
+  "years_positive": "5/21"
+ },
+ "GPT #3 near 52-week high top decile -> CE": {
+  "all": {
+   "trades": 3943,
+   "days": 250,
+   "win_rate": 0.5392,
+   "avg_ret_pct": 4.428,
+   "avg_r": 0.261,
+   "day_win_rate": 0.664
+  },
+  "2006_2015": {
+   "trades": 1565,
+   "days": 120,
+   "win_rate": 0.5105,
+   "avg_ret_pct": 8.479,
+   "avg_r": 0.254,
+   "day_win_rate": 0.65
+  },
+  "2016_2026": {
+   "trades": 2378,
+   "days": 130,
+   "win_rate": 0.558,
+   "avg_ret_pct": 1.762,
+   "avg_r": 0.266,
+   "day_win_rate": 0.6769
+  },
+  "years_positive": "18/21"
+ },
+ "GPT #7 industry momentum best sector -> CE": {
+  "all": {
+   "trades": 2725,
+   "days": 250,
+   "win_rate": 0.5523,
+   "avg_ret_pct": 2.268,
+   "avg_r": 0.283,
+   "day_win_rate": 0.636
+  },
+  "2006_2015": {
+   "trades": 1227,
+   "days": 120,
+   "win_rate": 0.5281,
+   "avg_ret_pct": 1.832,
+   "avg_r": 0.223,
+   "day_win_rate": 0.6167
+  },
+  "2016_2026": {
+   "trades": 1498,
+   "days": 130,
+   "win_rate": 0.5721,
+   "avg_ret_pct": 2.626,
+   "avg_r": 0.332,
+   "day_win_rate": 0.6538
+  },
+  "years_positive": "16/21"
+ },
+ "GPT #7 industry momentum worst sector -> PE": {
+  "all": {
+   "trades": 2769,
+   "days": 250,
+   "win_rate": 0.4572,
+   "avg_ret_pct": -3.383,
+   "avg_r": -0.184,
+   "day_win_rate": 0.44
+  },
+  "2006_2015": {
+   "trades": 1171,
+   "days": 120,
+   "win_rate": 0.4833,
+   "avg_ret_pct": -5.109,
+   "avg_r": -0.086,
+   "day_win_rate": 0.475
+  },
+  "2016_2026": {
+   "trades": 1598,
+   "days": 130,
+   "win_rate": 0.438,
+   "avg_ret_pct": -2.118,
+   "avg_r": -0.255,
+   "day_win_rate": 0.4077
+  },
+  "years_positive": "6/21"
+ },
+ "GPT #4 index 12m trend (NIFTY)": {
+  "all": {
+   "trades": 218,
+   "days": 218,
+   "win_rate": 0.4817,
+   "avg_ret_pct": -0.37,
+   "avg_r": -0.062,
+   "day_win_rate": 0.4817
+  },
+  "2006_2015": {
+   "trades": 88,
+   "days": 88,
+   "win_rate": 0.5455,
+   "avg_ret_pct": 0.229,
+   "avg_r": 0.104,
+   "day_win_rate": 0.5455
+  },
+  "2016_2026": {
+   "trades": 130,
+   "days": 130,
+   "win_rate": 0.4385,
+   "avg_ret_pct": -0.775,
+   "avg_r": -0.175,
+   "day_win_rate": 0.4385
+  },
+  "years_positive": "10/19"
+ },
+ "GPT #4 index 12m trend (BANKNIFTY)": {
+  "all": {
+   "trades": 218,
+   "days": 218,
+   "win_rate": 0.4679,
+   "avg_ret_pct": -0.55,
+   "avg_r": -0.06,
+   "day_win_rate": 0.4679
+  },
+  "2006_2015": {
+   "trades": 88,
+   "days": 88,
+   "win_rate": 0.5341,
+   "avg_ret_pct": -0.12,
+   "avg_r": 0.085,
+   "day_win_rate": 0.5341
+  },
+  "2016_2026": {
+   "trades": 130,
+   "days": 130,
+   "win_rate": 0.4231,
+   "avg_ret_pct": -0.841,
+   "avg_r": -0.159,
+   "day_win_rate": 0.4231
+  },
+  "years_positive": "8/19"
+ },
+ "GPT #4 index 12m trend (FINNIFTY)": {
+  "all": {
+   "trades": 170,
+   "days": 170,
+   "win_rate": 0.5059,
+   "avg_ret_pct": -0.394,
+   "avg_r": 0.002,
+   "day_win_rate": 0.5059
+  },
+  "2006_2015": {
+   "trades": 40,
+   "days": 40,
+   "win_rate": 0.525,
+   "avg_ret_pct": -0.245,
+   "avg_r": 0.033,
+   "day_win_rate": 0.525
+  },
+  "2016_2026": {
+   "trades": 130,
+   "days": 130,
+   "win_rate": 0.5,
+   "avg_ret_pct": -0.44,
+   "avg_r": -0.007,
+   "day_win_rate": 0.5
+  },
+  "years_positive": "8/15"
+ }
+}

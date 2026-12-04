@@ -131,7 +131,9 @@ dmypy.json
 # Custom
 logs/
 *.db
-/data/
+/data/*
+!/data/research/
+/data/research/*.tmp
 .mstock_session.json
 node_modules/
 web/dist/

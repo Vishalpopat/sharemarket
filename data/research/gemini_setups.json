@@ -1,0 +1,281 @@
+{
+ "results": {
+  "tom_t2_t3": {
+   "label": "Gemini #5: TOM, buy close T-2, sell close T+3, 1.5% stop",
+   "NIFTY": {
+    "all": {
+     "trades": 231,
+     "days": 231,
+     "win_rate": 0.5541,
+     "avg_ret_pct": 0.408,
+     "avg_r": 0.272,
+     "day_win_rate": 0.5541
+    },
+    "2006_2015": {
+     "trades": 100,
+     "days": 100,
+     "win_rate": 0.55,
+     "avg_ret_pct": 0.613,
+     "avg_r": 0.408,
+     "day_win_rate": 0.55
+    },
+    "2016_2026": {
+     "trades": 131,
+     "days": 131,
+     "win_rate": 0.5573,
+     "avg_ret_pct": 0.252,
+     "avg_r": 0.168,
+     "day_win_rate": 0.5573
+    },
+    "years_positive": "14/20"
+   },
+   "BANKNIFTY": {
+    "all": {
+     "trades": 231,
+     "days": 231,
+     "win_rate": 0.5411,
+     "avg_ret_pct": 0.677,
+     "avg_r": 0.451,
+     "day_win_rate": 0.5411
+    },
+    "2006_2015": {
+     "trades": 100,
+     "days": 100,
+     "win_rate": 0.57,
+     "avg_ret_pct": 1.125,
+     "avg_r": 0.75,
+     "day_win_rate": 0.57
+    },
+    "2016_2026": {
+     "trades": 131,
+     "days": 131,
+     "win_rate": 0.5191,
+     "avg_ret_pct": 0.334,
+     "avg_r": 0.223,
+     "day_win_rate": 0.5191
+    },
+    "years_positive": "15/20"
+   },
+   "F&O stocks": {
+    "all": {
+     "trades": 41967,
+     "days": 252,
+     "win_rate": 0.5025,
+     "avg_ret_pct": 1.0,
+     "avg_r": 0.667,
+     "day_win_rate": 0.6548
+    },
+    "2006_2015": {
+     "trades": 16606,
+     "days": 120,
+     "win_rate": 0.5222,
+     "avg_ret_pct": 1.507,
+     "avg_r": 1.005,
+     "day_win_rate": 0.6917
+    },
+    "2016_2026": {
+     "trades": 25361,
+     "days": 132,
+     "win_rate": 0.4896,
+     "avg_ret_pct": 0.668,
+     "avg_r": 0.446,
+     "day_win_rate": 0.6212
+    },
+    "years_positive": "19/21"
+   }
+  },
+  "nr7_squeeze_breakout": {
+   "label": "Gemini #9: NR7 + Bollinger squeeze breakout, 2R target, 3 days",
+   "NIFTY": {
+    "all": {
+     "trades": 100,
+     "days": 100,
+     "win_rate": 0.61,
+     "avg_ret_pct": 0.468,
+     "avg_r": 0.551,
+     "day_win_rate": 0.61
+    },
+    "2006_2015": {
+     "trades": 39,
+     "days": 39,
+     "win_rate": 0.5897,
+     "avg_ret_pct": 0.598,
+     "avg_r": 0.567,
+     "day_win_rate": 0.5897
+    },
+    "2016_2026": {
+     "trades": 61,
+     "days": 61,
+     "win_rate": 0.623,
+     "avg_ret_pct": 0.384,
+     "avg_r": 0.54,
+     "day_win_rate": 0.623
+    },
+    "years_positive": "15/19"
+   },
+   "BANKNIFTY": {
+    "all": {
+     "trades": 118,
+     "days": 118,
+     "win_rate": 0.6441,
+     "avg_ret_pct": 0.665,
+     "avg_r": 0.645,
+     "day_win_rate": 0.6441
+    },
+    "2006_2015": {
+     "trades": 46,
+     "days": 46,
+     "win_rate": 0.6957,
+     "avg_ret_pct": 1.004,
+     "avg_r": 0.804,
+     "day_win_rate": 0.6957
+    },
+    "2016_2026": {
+     "trades": 72,
+     "days": 72,
+     "win_rate": 0.6111,
+     "avg_ret_pct": 0.449,
+     "avg_r": 0.543,
+     "day_win_rate": 0.6111
+    },
+    "years_positive": "18/19"
+   },
+   "F&O stocks": {
+    "all": {
+     "trades": 16581,
+     "days": 4096,
+     "win_rate": 0.5138,
+     "avg_ret_pct": 0.511,
+     "avg_r": 0.316,
+     "day_win_rate": 0.5874
+    },
+    "2006_2015": {
+     "trades": 6489,
+     "days": 1872,
+     "win_rate": 0.4914,
+     "avg_ret_pct": 0.444,
+     "avg_r": 0.266,
+     "day_win_rate": 0.5507
+    },
+    "2016_2026": {
+     "trades": 10092,
+     "days": 2224,
+     "win_rate": 0.5282,
+     "avg_ret_pct": 0.554,
+     "avg_r": 0.348,
+     "day_win_rate": 0.6183
+    },
+    "years_positive": "20/21"
+   }
+  },
+  "gap_volume_drift": {
+   "label": "Gemini #6 proxy: big gap + 2.5x volume drift, 10 days",
+   "NIFTY": {
+    "all": {
+     "trades": 1,
+     "days": 1,
+     "win_rate": 0.0,
+     "avg_ret_pct": -3.392,
+     "avg_r": -1.076,
+     "day_win_rate": 0.0
+    },
+    "2006_2015": {
+     "trades": 0
+    },
+    "2016_2026": {
+     "trades": 1,
+     "days": 1,
+     "win_rate": 0.0,
+     "avg_ret_pct": -3.392,
+     "avg_r": -1.076,
+     "day_win_rate": 0.0
+    },
+    "years_positive": "0/1"
+   },
+   "BANKNIFTY": {
+    "all": {
+     "trades": 3,
+     "days": 3,
+     "win_rate": 0.3333,
+     "avg_ret_pct": -0.206,
+     "avg_r": 0.15,
+     "day_win_rate": 0.3333
+    },
+    "2006_2015": {
+     "trades": 2,
+     "days": 2,
+     "win_rate": 0.5,
+     "avg_ret_pct": 1.971,
+     "avg_r": 0.753,
+     "day_win_rate": 0.5
+    },
+    "2016_2026": {
+     "trades": 1,
+     "days": 1,
+     "win_rate": 0.0,
+     "avg_ret_pct": -4.56,
+     "avg_r": -1.056,
+     "day_win_rate": 0.0
+    },
+    "years_positive": "1/2"
+   },
+   "F&O stocks": {
+    "all": {
+     "trades": 6187,
+     "days": 2949,
+     "win_rate": 0.4639,
+     "avg_ret_pct": 0.705,
+     "avg_r": 0.199,
+     "day_win_rate": 0.4958
+    },
+    "2006_2015": {
+     "trades": 1778,
+     "days": 1100,
+     "win_rate": 0.4516,
+     "avg_ret_pct": 0.784,
+     "avg_r": 0.209,
+     "day_win_rate": 0.4682
+    },
+    "2016_2026": {
+     "trades": 4409,
+     "days": 1849,
+     "win_rate": 0.4688,
+     "avg_ret_pct": 0.674,
+     "avg_r": 0.195,
+     "day_win_rate": 0.5122
+    },
+    "years_positive": "16/21"
+   }
+  },
+  "momentum_12_1": {
+   "label": "Gemini #3: 12-1 momentum top 10, monthly, trend filters",
+   "F&O stocks": {
+    "all": {
+     "trades": 1560,
+     "days": 156,
+     "win_rate": 0.4756,
+     "avg_ret_pct": 2.212,
+     "avg_r": 0.372,
+     "day_win_rate": 0.5833
+    },
+    "2006_2015": {
+     "trades": 600,
+     "days": 60,
+     "win_rate": 0.495,
+     "avg_ret_pct": 2.34,
+     "avg_r": 0.371,
+     "day_win_rate": 0.5833
+    },
+    "2016_2026": {
+     "trades": 960,
+     "days": 96,
+     "win_rate": 0.4635,
+     "avg_ret_pct": 2.132,
+     "avg_r": 0.373,
+     "day_win_rate": 0.5833
+    },
+    "years_positive": "15/18"
+   }
+  }
+ }
+}

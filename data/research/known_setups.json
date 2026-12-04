@@ -1,0 +1,677 @@
+{
+ "start": "2006-01-01",
+ "results": {
+  "rsi2_pullback": {
+   "label": "Connors RSI(2) pullback above 200 SMA (long)",
+   "NIFTY": {
+    "all": {
+     "trades": 149,
+     "days": 149,
+     "win_rate": 0.6376,
+     "avg_ret_pct": 0.069,
+     "avg_r": -0.007,
+     "day_win_rate": 0.6376
+    },
+    "2006_2015": {
+     "trades": 56,
+     "days": 56,
+     "win_rate": 0.5893,
+     "avg_ret_pct": 0.117,
+     "avg_r": -0.02,
+     "day_win_rate": 0.5893
+    },
+    "2016_2026": {
+     "trades": 93,
+     "days": 93,
+     "win_rate": 0.6667,
+     "avg_ret_pct": 0.04,
+     "avg_r": 0.001,
+     "day_win_rate": 0.6667
+    },
+    "years_positive": "10/18"
+   },
+   "BANKNIFTY": {
+    "all": {
+     "trades": 141,
+     "days": 141,
+     "win_rate": 0.5957,
+     "avg_ret_pct": 0.062,
+     "avg_r": 0.021,
+     "day_win_rate": 0.5957
+    },
+    "2006_2015": {
+     "trades": 51,
+     "days": 51,
+     "win_rate": 0.6078,
+     "avg_ret_pct": -0.014,
+     "avg_r": -0.022,
+     "day_win_rate": 0.6078
+    },
+    "2016_2026": {
+     "trades": 90,
+     "days": 90,
+     "win_rate": 0.5889,
+     "avg_ret_pct": 0.106,
+     "avg_r": 0.044,
+     "day_win_rate": 0.5889
+    },
+    "years_positive": "8/18"
+   },
+   "F&O stocks": {
+    "all": {
+     "trades": 22977,
+     "days": 4141,
+     "win_rate": 0.6181,
+     "avg_ret_pct": 0.04,
+     "avg_r": 0.003,
+     "day_win_rate": 0.5646
+    },
+    "2006_2015": {
+     "trades": 9020,
+     "days": 1856,
+     "win_rate": 0.6042,
+     "avg_ret_pct": -0.074,
+     "avg_r": -0.014,
+     "day_win_rate": 0.5625
+    },
+    "2016_2026": {
+     "trades": 13957,
+     "days": 2285,
+     "win_rate": 0.6271,
+     "avg_ret_pct": 0.113,
+     "avg_r": 0.013,
+     "day_win_rate": 0.5663
+    },
+    "years_positive": "14/21"
+   }
+  },
+  "ibs_reversal": {
+   "label": "IBS < 0.2 above 200 SMA, close-to-close (long)",
+   "NIFTY": {
+    "all": {
+     "trades": 639,
+     "days": 639,
+     "win_rate": 0.5023,
+     "avg_ret_pct": -0.021,
+     "avg_r": -0.04,
+     "day_win_rate": 0.5023
+    },
+    "2006_2015": {
+     "trades": 252,
+     "days": 252,
+     "win_rate": 0.504,
+     "avg_ret_pct": -0.003,
+     "avg_r": -0.035,
+     "day_win_rate": 0.504
+    },
+    "2016_2026": {
+     "trades": 387,
+     "days": 387,
+     "win_rate": 0.5013,
+     "avg_ret_pct": -0.033,
+     "avg_r": -0.044,
+     "day_win_rate": 0.5013
+    },
+    "years_positive": "8/18"
+   },
+   "BANKNIFTY": {
+    "all": {
+     "trades": 628,
+     "days": 628,
+     "win_rate": 0.5048,
+     "avg_ret_pct": -0.013,
+     "avg_r": -0.025,
+     "day_win_rate": 0.5048
+    },
+    "2006_2015": {
+     "trades": 249,
+     "days": 249,
+     "win_rate": 0.51,
+     "avg_ret_pct": -0.024,
+     "avg_r": -0.045,
+     "day_win_rate": 0.51
+    },
+    "2016_2026": {
+     "trades": 379,
+     "days": 379,
+     "win_rate": 0.5013,
+     "avg_ret_pct": -0.006,
+     "avg_r": -0.012,
+     "day_win_rate": 0.5013
+    },
+    "years_positive": "8/18"
+   },
+   "F&O stocks": {
+    "all": {
+     "trades": 100770,
+     "days": 5048,
+     "win_rate": 0.4859,
+     "avg_ret_pct": -0.008,
+     "avg_r": -0.002,
+     "day_win_rate": 0.5406
+    },
+    "2006_2015": {
+     "trades": 38783,
+     "days": 2378,
+     "win_rate": 0.4762,
+     "avg_ret_pct": -0.011,
+     "avg_r": -0.002,
+     "day_win_rate": 0.5366
+    },
+    "2016_2026": {
+     "trades": 61987,
+     "days": 2670,
+     "win_rate": 0.492,
+     "avg_ret_pct": -0.006,
+     "avg_r": -0.001,
+     "day_win_rate": 0.5442
+    },
+    "years_positive": "9/21"
+   }
+  },
+  "turn_of_month": {
+   "label": "Turn of the month: last day open -> 3rd day close (long)",
+   "NIFTY": {
+    "all": {
+     "trades": 231,
+     "days": 231,
+     "win_rate": 0.5758,
+     "avg_ret_pct": 0.443,
+     "avg_r": 0.237,
+     "day_win_rate": 0.5758
+    },
+    "2006_2015": {
+     "trades": 100,
+     "days": 100,
+     "win_rate": 0.59,
+     "avg_ret_pct": 0.584,
+     "avg_r": 0.233,
+     "day_win_rate": 0.59
+    },
+    "2016_2026": {
+     "trades": 131,
+     "days": 131,
+     "win_rate": 0.5649,
+     "avg_ret_pct": 0.336,
+     "avg_r": 0.24,
+     "day_win_rate": 0.5649
+    },
+    "years_positive": "14/20"
+   },
+   "BANKNIFTY": {
+    "all": {
+     "trades": 231,
+     "days": 231,
+     "win_rate": 0.5714,
+     "avg_ret_pct": 0.607,
+     "avg_r": 0.235,
+     "day_win_rate": 0.5714
+    },
+    "2006_2015": {
+     "trades": 100,
+     "days": 100,
+     "win_rate": 0.61,
+     "avg_ret_pct": 0.951,
+     "avg_r": 0.302,
+     "day_win_rate": 0.61
+    },
+    "2016_2026": {
+     "trades": 131,
+     "days": 131,
+     "win_rate": 0.542,
+     "avg_ret_pct": 0.345,
+     "avg_r": 0.184,
+     "day_win_rate": 0.542
+    },
+    "years_positive": "16/20"
+   },
+   "F&O stocks": {
+    "all": {
+     "trades": 41973,
+     "days": 252,
+     "win_rate": 0.5573,
+     "avg_ret_pct": 0.865,
+     "avg_r": -Infinity,
+     "day_win_rate": 0.6468
+    },
+    "2006_2015": {
+     "trades": 16609,
+     "days": 120,
+     "win_rate": 0.5745,
+     "avg_ret_pct": 1.121,
+     "avg_r": -Infinity,
+     "day_win_rate": 0.675
+    },
+    "2016_2026": {
+     "trades": 25364,
+     "days": 132,
+     "win_rate": 0.546,
+     "avg_ret_pct": 0.698,
+     "avg_r": 0.205,
+     "day_win_rate": 0.6212
+    },
+    "years_positive": "19/21"
+   }
+  },
+  "high_52w_breakout": {
+   "label": "New 52-week closing high, hold 20 days (long)",
+   "NIFTY": {
+    "all": {
+     "trades": 62,
+     "days": 62,
+     "win_rate": 0.3548,
+     "avg_ret_pct": -0.171,
+     "avg_r": -0.009,
+     "day_win_rate": 0.3548
+    },
+    "2006_2015": {
+     "trades": 23,
+     "days": 23,
+     "win_rate": 0.3478,
+     "avg_ret_pct": -0.958,
+     "avg_r": -0.297,
+     "day_win_rate": 0.3478
+    },
+    "2016_2026": {
+     "trades": 39,
+     "days": 39,
+     "win_rate": 0.359,
+     "avg_ret_pct": 0.292,
+     "avg_r": 0.161,
+     "day_win_rate": 0.359
+    },
+    "years_positive": "7/17"
+   },
+   "BANKNIFTY": {
+    "all": {
+     "trades": 56,
+     "days": 56,
+     "win_rate": 0.3929,
+     "avg_ret_pct": 0.017,
+     "avg_r": -0.001,
+     "day_win_rate": 0.3929
+    },
+    "2006_2015": {
+     "trades": 18,
+     "days": 18,
+     "win_rate": 0.5,
+     "avg_ret_pct": 1.729,
+     "avg_r": 0.589,
+     "day_win_rate": 0.5
+    },
+    "2016_2026": {
+     "trades": 38,
+     "days": 38,
+     "win_rate": 0.3421,
+     "avg_ret_pct": -0.793,
+     "avg_r": -0.28,
+     "day_win_rate": 0.3421
+    },
+    "years_positive": "5/16"
+   },
+   "F&O stocks": {
+    "all": {
+     "trades": 8238,
+     "days": 3174,
+     "win_rate": 0.4312,
+     "avg_ret_pct": 0.949,
+     "avg_r": 0.149,
+     "day_win_rate": 0.4669
+    },
+    "2006_2015": {
+     "trades": 3134,
+     "days": 1343,
+     "win_rate": 0.4365,
+     "avg_ret_pct": 0.992,
+     "avg_r": 0.146,
+     "day_win_rate": 0.4661
+    },
+    "2016_2026": {
+     "trades": 5104,
+     "days": 1831,
+     "win_rate": 0.4279,
+     "avg_ret_pct": 0.922,
+     "avg_r": 0.151,
+     "day_win_rate": 0.4675
+    },
+    "years_positive": "14/21"
+   }
+  },
+  "trend_pullback_21ema": {
+   "label": "Uptrend pullback to 21 EMA, 2 ATR target / 1.5 ATR stop (long)",
+   "NIFTY": {
+    "all": {
+     "trades": 109,
+     "days": 109,
+     "win_rate": 0.4495,
+     "avg_ret_pct": -0.021,
+     "avg_r": -0.017,
+     "day_win_rate": 0.4495
+    },
+    "2006_2015": {
+     "trades": 42,
+     "days": 42,
+     "win_rate": 0.3571,
+     "avg_ret_pct": -0.288,
+     "avg_r": -0.157,
+     "day_win_rate": 0.3571
+    },
+    "2016_2026": {
+     "trades": 67,
+     "days": 67,
+     "win_rate": 0.5075,
+     "avg_ret_pct": 0.147,
+     "avg_r": 0.072,
+     "day_win_rate": 0.5075
+    },
+    "years_positive": "7/18"
+   },
+   "BANKNIFTY": {
+    "all": {
+     "trades": 108,
+     "days": 108,
+     "win_rate": 0.4444,
+     "avg_ret_pct": -0.067,
+     "avg_r": -0.01,
+     "day_win_rate": 0.4444
+    },
+    "2006_2015": {
+     "trades": 39,
+     "days": 39,
+     "win_rate": 0.359,
+     "avg_ret_pct": -0.455,
+     "avg_r": -0.163,
+     "day_win_rate": 0.359
+    },
+    "2016_2026": {
+     "trades": 69,
+     "days": 69,
+     "win_rate": 0.4928,
+     "avg_ret_pct": 0.153,
+     "avg_r": 0.077,
+     "day_win_rate": 0.4928
+    },
+    "years_positive": "7/18"
+   },
+   "F&O stocks": {
+    "all": {
+     "trades": 19657,
+     "days": 4533,
+     "win_rate": 0.4816,
+     "avg_ret_pct": 0.261,
+     "avg_r": 0.05,
+     "day_win_rate": 0.5164
+    },
+    "2006_2015": {
+     "trades": 7924,
+     "days": 2052,
+     "win_rate": 0.4884,
+     "avg_ret_pct": 0.257,
+     "avg_r": 0.047,
+     "day_win_rate": 0.5102
+    },
+    "2016_2026": {
+     "trades": 11733,
+     "days": 2481,
+     "win_rate": 0.4769,
+     "avg_ret_pct": 0.264,
+     "avg_r": 0.052,
+     "day_win_rate": 0.5216
+    },
+    "years_positive": "13/21"
+   }
+  },
+  "tsmom_200": {
+   "label": "Time-series momentum: long while above 200 SMA",
+   "NIFTY": {
+    "all": {
+     "trades": 73,
+     "days": 73,
+     "win_rate": 0.3288,
+     "avg_ret_pct": 2.076,
+     "avg_r": 0.635,
+     "day_win_rate": 0.3288
+    },
+    "2006_2015": {
+     "trades": 29,
+     "days": 29,
+     "win_rate": 0.2414,
+     "avg_ret_pct": 2.151,
+     "avg_r": 0.358,
+     "day_win_rate": 0.2414
+    },
+    "2016_2026": {
+     "trades": 44,
+     "days": 44,
+     "win_rate": 0.3864,
+     "avg_ret_pct": 2.026,
+     "avg_r": 0.817,
+     "day_win_rate": 0.3864
+    },
+    "years_positive": "8/16"
+   },
+   "BANKNIFTY": {
+    "all": {
+     "trades": 65,
+     "days": 65,
+     "win_rate": 0.2462,
+     "avg_ret_pct": 3.671,
+     "avg_r": 0.823,
+     "day_win_rate": 0.2462
+    },
+    "2006_2015": {
+     "trades": 28,
+     "days": 28,
+     "win_rate": 0.1786,
+     "avg_ret_pct": 4.723,
+     "avg_r": 0.782,
+     "day_win_rate": 0.1786
+    },
+    "2016_2026": {
+     "trades": 37,
+     "days": 37,
+     "win_rate": 0.2973,
+     "avg_ret_pct": 2.875,
+     "avg_r": 0.853,
+     "day_win_rate": 0.2973
+    },
+    "years_positive": "11/16"
+   },
+   "F&O stocks": {
+    "all": {
+     "trades": 13008,
+     "days": 4044,
+     "win_rate": 0.2232,
+     "avg_ret_pct": 7.755,
+     "avg_r": 1.035,
+     "day_win_rate": 0.2829
+    },
+    "2006_2015": {
+     "trades": 4888,
+     "days": 1755,
+     "win_rate": 0.2398,
+     "avg_ret_pct": 8.532,
+     "avg_r": 0.97,
+     "day_win_rate": 0.2718
+    },
+    "2016_2026": {
+     "trades": 8120,
+     "days": 2289,
+     "win_rate": 0.2133,
+     "avg_ret_pct": 7.287,
+     "avg_r": 1.074,
+     "day_win_rate": 0.2914
+    },
+    "years_positive": "18/21"
+   }
+  },
+  "overnight_drift": {
+   "label": "Overnight drift: buy close, sell next open, every day",
+   "NIFTY": {
+    "all": {
+     "trades": 4713,
+     "days": 4713,
+     "win_rate": 0.5593,
+     "avg_ret_pct": 0.064,
+     "avg_r": 0.051,
+     "day_win_rate": 0.5593
+    },
+    "2006_2015": {
+     "trades": 2023,
+     "days": 2023,
+     "win_rate": 0.4607,
+     "avg_ret_pct": 0.044,
+     "avg_r": 0.028,
+     "day_win_rate": 0.4607
+    },
+    "2016_2026": {
+     "trades": 2690,
+     "days": 2690,
+     "win_rate": 0.6335,
+     "avg_ret_pct": 0.078,
+     "avg_r": 0.068,
+     "day_win_rate": 0.6335
+    },
+    "years_positive": "17/20"
+   },
+   "BANKNIFTY": {
+    "all": {
+     "trades": 4728,
+     "days": 4728,
+     "win_rate": 0.5814,
+     "avg_ret_pct": 0.069,
+     "avg_r": 0.032,
+     "day_win_rate": 0.5814
+    },
+    "2006_2015": {
+     "trades": 2035,
+     "days": 2035,
+     "win_rate": 0.5612,
+     "avg_ret_pct": 0.076,
+     "avg_r": 0.03,
+     "day_win_rate": 0.5612
+    },
+    "2016_2026": {
+     "trades": 2693,
+     "days": 2693,
+     "win_rate": 0.5967,
+     "avg_ret_pct": 0.063,
+     "avg_r": 0.033,
+     "day_win_rate": 0.5967
+    },
+    "years_positive": "16/20"
+   },
+   "F&O stocks": {
+    "all": {
+     "trades": 862127,
+     "days": 5161,
+     "win_rate": 0.5727,
+     "avg_ret_pct": 0.152,
+     "avg_r": 0.025,
+     "day_win_rate": 0.7008
+    },
+    "2006_2015": {
+     "trades": 340506,
+     "days": 2464,
+     "win_rate": 0.5668,
+     "avg_ret_pct": 0.189,
+     "avg_r": 0.037,
+     "day_win_rate": 0.6838
+    },
+    "2016_2026": {
+     "trades": 521621,
+     "days": 2697,
+     "win_rate": 0.5765,
+     "avg_ret_pct": 0.128,
+     "avg_r": 0.018,
+     "day_win_rate": 0.7164
+    },
+    "years_positive": "21/21"
+   }
+  },
+  "overbought_short": {
+   "label": "RSI(2) > 90 below 200 SMA (short / buy PE)",
+   "NIFTY": {
+    "all": {
+     "trades": 65,
+     "days": 65,
+     "win_rate": 0.5846,
+     "avg_ret_pct": 0.075,
+     "avg_r": -0.021,
+     "day_win_rate": 0.5846
+    },
+    "2006_2015": {
+     "trades": 32,
+     "days": 32,
+     "win_rate": 0.6562,
+     "avg_ret_pct": 0.243,
+     "avg_r": 0.032,
+     "day_win_rate": 0.6562
+    },
+    "2016_2026": {
+     "trades": 33,
+     "days": 33,
+     "win_rate": 0.5152,
+     "avg_ret_pct": -0.089,
+     "avg_r": -0.072,
+     "day_win_rate": 0.5152
+    },
+    "years_positive": "9/15"
+   },
+   "BANKNIFTY": {
+    "all": {
+     "trades": 67,
+     "days": 67,
+     "win_rate": 0.5522,
+     "avg_ret_pct": -0.442,
+     "avg_r": -0.122,
+     "day_win_rate": 0.5522
+    },
+    "2006_2015": {
+     "trades": 40,
+     "days": 40,
+     "win_rate": 0.625,
+     "avg_ret_pct": -0.032,
+     "avg_r": -0.046,
+     "day_win_rate": 0.625
+    },
+    "2016_2026": {
+     "trades": 27,
+     "days": 27,
+     "win_rate": 0.4444,
+     "avg_ret_pct": -1.05,
+     "avg_r": -0.234,
+     "day_win_rate": 0.4444
+    },
+    "years_positive": "5/14"
+   },
+   "F&O stocks": {
+    "all": {
+     "trades": 14426,
+     "days": 3378,
+     "win_rate": 0.6052,
+     "avg_ret_pct": -0.244,
+     "avg_r": -0.033,
+     "day_win_rate": 0.5518
+    },
+    "2006_2015": {
+     "trades": 5904,
+     "days": 1488,
+     "win_rate": 0.6101,
+     "avg_ret_pct": -0.196,
+     "avg_r": -0.029,
+     "day_win_rate": 0.5484
+    },
+    "2016_2026": {
+     "trades": 8522,
+     "days": 1890,
+     "win_rate": 0.6019,
+     "avg_ret_pct": -0.278,
+     "avg_r": -0.035,
+     "day_win_rate": 0.5545
+    },
+    "years_positive": "5/21"
+   }
+  }
+ }
+}
