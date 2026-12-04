@@ -48,7 +48,7 @@ export default function PaperPage() {
         (open.length === 0 ? (
           <Empty>
             No open paper trades. Open a suggestion on the <Link to="/" className="text-accent underline">Signals</Link> page and
-            click "Buy".
+            click "Virtual buy".
           </Empty>
         ) : (
           <Card className="overflow-x-auto">

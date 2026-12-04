@@ -391,7 +391,7 @@ class Engine:
         with ThreadPoolExecutor(max_workers=workers) as ex:
             results = [r for rows in ex.map(one, symbols) for r in rows]
         results = self._finalise(results)
-        Journal().record(results)
+        Journal(table="forward").record(results)  # background forward-test log, not the user's journal
         return results
 
     # ---------------- ad-hoc analysis of one symbol
@@ -460,16 +460,34 @@ class Engine:
 # ------------------------------------------------------------------ journal
 
 class Journal:
-    """Every suggestion shown is stored; outcomes are filled in from later candles (paper tracking)."""
+    """Suggestions with outcomes filled in from later candles.
 
-    def __init__(self, path: Path = JOURNAL_DB):
+    table="signals": the user's journal: only suggestions they chose to track.
+    table="forward": automatic forward-test log of every scan result, used only for aggregate
+                     "does live accuracy match the stated confidence" statistics, never listed row by row.
+    """
+
+    TABLES = ("signals", "forward")
+
+    def __init__(self, path: Path = JOURNAL_DB, table: str = "signals"):
+        if table not in self.TABLES:
+            raise ValueError(table)
         path.parent.mkdir(parents=True, exist_ok=True)
         self.path = path
+        self.table = table
         with self._conn() as c:
-            c.execute("""CREATE TABLE IF NOT EXISTS signals(
-                id TEXT PRIMARY KEY, created_at TEXT, symbol TEXT, strategy TEXT, style TEXT,
-                direction INTEGER, confidence REAL, payload TEXT,
-                outcome TEXT, outcome_r REAL, closed_at TEXT, taken INTEGER DEFAULT 0, note TEXT)""")
+            for t in self.TABLES:
+                c.execute(f"""CREATE TABLE IF NOT EXISTS {t}(
+                    id TEXT PRIMARY KEY, created_at TEXT, symbol TEXT, strategy TEXT, style TEXT,
+                    direction INTEGER, confidence REAL, payload TEXT,
+                    outcome TEXT, outcome_r REAL, closed_at TEXT, taken INTEGER DEFAULT 0, note TEXT)""")
+            c.execute("CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT)")
+            # One-time migration: earlier versions put every scan result in the journal. Keep only the
+            # entries the user marked as taken; move the rest to the forward-test log.
+            if not c.execute("SELECT 1 FROM meta WHERE key='journal_v2'").fetchone():
+                c.execute("INSERT OR IGNORE INTO forward SELECT * FROM signals WHERE taken = 0")
+                c.execute("DELETE FROM signals WHERE taken = 0")
+                c.execute("INSERT INTO meta VALUES ('journal_v2', '1')")
 
     def _conn(self):
         return sqlite3.connect(self.path)
@@ -478,19 +496,23 @@ class Journal:
         with self._conn() as c:
             for r in results:
                 s = r["signal"]
-                c.execute("""INSERT OR IGNORE INTO signals(id, created_at, symbol, strategy, style, direction, confidence, payload)
+                c.execute(f"""INSERT OR IGNORE INTO {self.table}(id, created_at, symbol, strategy, style, direction, confidence, payload)
                              VALUES (?,?,?,?,?,?,?,?)""",
                           (r["id"], r["generated_at"], s["symbol"], s["strategy"], s["style"], s["direction"],
                            r["confidence"]["probability"], json.dumps(r)))
 
     def mark_taken(self, sig_id: str, taken: bool, note: str = "") -> None:
         with self._conn() as c:
-            c.execute("UPDATE signals SET taken=?, note=? WHERE id=?", (int(taken), note, sig_id))
+            c.execute(f"UPDATE {self.table} SET taken=?, note=? WHERE id=?", (int(taken), note, sig_id))
+
+    def remove(self, sig_id: str) -> None:
+        with self._conn() as c:
+            c.execute(f"DELETE FROM {self.table} WHERE id=?", (sig_id,))
 
     def rows(self, limit: int = 500) -> list[dict]:
         with self._conn() as c:
             c.row_factory = sqlite3.Row
-            rows = c.execute("SELECT * FROM signals ORDER BY created_at DESC LIMIT ?", (limit,)).fetchall()
+            rows = c.execute(f"SELECT * FROM {self.table} ORDER BY created_at DESC LIMIT ?", (limit,)).fetchall()
         out = []
         for r in rows:
             d = dict(r)
@@ -502,7 +524,7 @@ class Journal:
         """Replay each open suggestion against candles that arrived after it."""
         updated = 0
         with self._conn() as c:
-            open_rows = c.execute("SELECT id, payload FROM signals WHERE outcome IS NULL").fetchall()
+            open_rows = c.execute(f"SELECT id, payload FROM {self.table} WHERE outcome IS NULL").fetchall()
         for sig_id, payload in open_rows:
             r = json.loads(payload)
             s = r["signal"]
@@ -524,7 +546,7 @@ class Journal:
                 outcome, r_val, closed = "not_triggered", None, now_ist().isoformat()
             if outcome:
                 with self._conn() as c:
-                    c.execute("UPDATE signals SET outcome=?, outcome_r=?, closed_at=? WHERE id=?",
+                    c.execute(f"UPDATE {self.table} SET outcome=?, outcome_r=?, closed_at=? WHERE id=?",
                               (outcome, r_val, closed, sig_id))
                 updated += 1
         return updated

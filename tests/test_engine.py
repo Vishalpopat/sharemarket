@@ -352,3 +352,59 @@ def test_paper_entries_snap_to_tick_and_persist(tmp_path):
     db = tmp_path / "p.db"
     tid = paper.PaperBook(db).open_from_signal(_row(), entry_price=2.91)
     assert paper.PaperBook(db).get(tid)["entry_price"] == 2.90  # new book instance = app restart
+
+
+def test_numba_simulator_matches_python():
+    """The compiled kernel and the pure-Python loop must produce identical trades."""
+    from src import backtest, kernels
+    if not kernels.HAVE_NUMBA:
+        return
+    rng = np.random.default_rng(3)
+    df = daily(1000 + rng.normal(0, 10, 800).cumsum(), spread=6)
+    bars = backtest.Bars(df)
+    for i in range(50, 780, 7):
+        for d in (1, -1):
+            for et in ("market", "stop"):
+                s = sig(df, i, direction=d, entry=df["close"].iloc[i] + d * 2, stop=df["close"].iloc[i] - d * 15,
+                        entry_type=et, valid_bars=3, max_hold_bars=10)
+                a = backtest.simulate(bars, s, 0.0005)
+                b = backtest._simulate_py(bars, s, 0.0005)
+                assert (a is None) == (b is None)
+                if a:
+                    assert (a.exit_time, a.exit_reason, round(a.r, 9)) == (b.exit_time, b.exit_reason, round(b.r, 9))
+
+
+def test_atomic_parquet_write_replaces_whole_file(tmp_path):
+    from src.marketdata.fileio import read_parquet_retry, write_parquet_atomic
+    p = tmp_path / "x.parquet"
+    write_parquet_atomic(pd.DataFrame({"a": [1, 2]}), p)
+    write_parquet_atomic(pd.DataFrame({"a": [3, 4, 5]}), p)
+    assert read_parquet_retry(p)["a"].tolist() == [3, 4, 5]
+    assert [f.name for f in tmp_path.iterdir()] == ["x.parquet"]  # no temp files left behind
+
+
+# ---------------------------------------------------------------- pattern discovery
+
+def test_wilson_lower_bound_penalises_small_samples():
+    from src.research.discover import wilson_lower
+    small, big = wilson_lower(np.array([8]), np.array([10])), wilson_lower(np.array([800]), np.array([1000]))
+    assert small[0] < 0.6 < big[0] < 0.8  # same 80% win rate, far less certain with 10 trades
+
+
+def test_rule_combos_skip_mutually_exclusive_atoms():
+    from src.research.atoms import ATOMS
+    from src.research.discover import _combos
+    names = list(ATOMS)
+    combos = _combos(len(names), names)
+    mon, tue = names.index("mon"), names.index("tue")
+    assert not any({mon, tue} <= set(c) for c in combos.tolist())
+
+
+def test_bitset_counting_matches_numpy():
+    from src.research.discover import _count_combos, _pack
+    rng = np.random.default_rng(0)
+    atoms = rng.random((3, 1000)) < 0.4
+    mask = rng.random(1000) < 0.5
+    counts = _count_combos(np.vstack([_pack(a) for a in atoms]), np.array([[0, 1, -1], [0, 1, 2]]), _pack(mask)[None, :])
+    assert counts[0, 0] == int((atoms[0] & atoms[1] & mask).sum())
+    assert counts[1, 0] == int((atoms[0] & atoms[1] & atoms[2] & mask).sum())

@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import clsx from 'clsx'
+import { X } from 'lucide-react'
 import { api, fmt } from '../api'
 import { Badge, Card, Empty, Stat } from '../components/ui'
 
@@ -8,6 +9,11 @@ export default function JournalPage() {
   const q = useQuery({ queryKey: ['journal'], queryFn: api.journal, refetchInterval: 60000 })
   const taken = useMutation({
     mutationFn: ({ id, value }: { id: string; value: boolean }) => api.markTaken(id, value),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['journal'] }),
+  })
+
+  const remove = useMutation({
+    mutationFn: (id: string) => api.journalRemove(id),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['journal'] }),
   })
 
@@ -20,13 +26,13 @@ export default function JournalPage() {
       <div>
         <h1 className="text-xl font-semibold">Journal</h1>
         <p className="text-sm text-muted">
-          Every suggestion is recorded, then marked against later candles (paper-tracked). This is the live check of whether
-          the backtest confidence holds up.
+          Suggestions you chose to track (click "Track in journal" on any suggestion). Each one is then marked against
+          later candles automatically: did it trigger, hit its target or its stop. Paper trades are on their own page.
         </p>
       </div>
 
       <Card className="grid grid-cols-2 gap-4 p-4 sm:grid-cols-5">
-        <Stat label="Closed suggestions" value={summary.closed} />
+        <Stat label="Closed tracked ideas" value={summary.closed} />
         <Stat label="Live win rate" value={fmt.pct(summary.win_rate)} />
         <Stat label="Avg stated confidence" value={fmt.pct(summary.avg_confidence)} />
         <Stat label="Live avg R" value={fmt.r(summary.avg_r)} tone={(summary.avg_r ?? 0) >= 0 ? 'up' : 'down'} />
@@ -34,7 +40,7 @@ export default function JournalPage() {
       </Card>
 
       {rows.length === 0 ? (
-        <Empty>No suggestions recorded yet.</Empty>
+        <Empty>Nothing tracked yet. Open a suggestion on the Signals page and click "Track in journal".</Empty>
       ) : (
         <Card className="overflow-x-auto">
           <table className="w-full min-w-[820px] text-sm">
@@ -48,6 +54,7 @@ export default function JournalPage() {
                 <th className="px-3 py-2">Outcome</th>
                 <th className="px-3 py-2 text-right">R</th>
                 <th className="px-3 py-2 text-center">Taken</th>
+                <th className="px-3 py-2" />
               </tr>
             </thead>
             <tbody>
@@ -75,6 +82,11 @@ export default function JournalPage() {
                         onChange={(e) => taken.mutate({ id: r.id, value: e.target.checked })}
                         className="accent-[#6d8cff]"
                       />
+                    </td>
+                    <td className="px-3 py-1.5">
+                      <button onClick={() => remove.mutate(r.id)} className="text-muted hover:text-down" title="Remove from journal">
+                        <X size={14} />
+                      </button>
                     </td>
                   </tr>
                 )

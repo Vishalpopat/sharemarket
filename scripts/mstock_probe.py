@@ -109,6 +109,22 @@ def main():
 
     step("resolve symbols", resolve)
 
+    def resolve_watchlist():
+        """Every symbol the app will scan must map to an mStock instrument before switching sources."""
+        from src.engine import load_settings
+        wl = load_settings()["watchlist"]
+        missing = []
+        for s in wl:
+            try:
+                c.resolve(s)
+            except Exception as e:
+                missing.append(f"{s} ({e})")
+        print(f"{len(wl) - len(missing)}/{len(wl)} watchlist symbols resolved")
+        for m in missing:
+            print("   NOT FOUND:", m)
+
+    step("resolve your whole watchlist", resolve_watchlist)
+
     def hist_compare():
         end = datetime.now()
         for sym in ["RELIANCE", "NIFTY"]:

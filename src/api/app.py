@@ -25,7 +25,7 @@ import os
 
 from ..brokers import SOURCES, get_broker, load_env
 from ..engine import Engine, Journal, load_settings, resolve_watchlist, save_settings
-from ..marketdata import categories, universe
+from ..marketdata import categories, optionchain, universe
 from ..marketdata.store import now_ist
 from ..strategies import ALL
 
@@ -71,7 +71,8 @@ def do_scan() -> None:
         _state["signals"] = _clean(engine.scan())
         _state["scanned_at"] = now_ist().isoformat()
         _state["error"] = None
-        Journal().update_outcomes(engine)
+        for table in Journal.TABLES:
+            Journal(table=table).update_outcomes(engine)
     except Exception as e:
         log.exception("scan failed")
         _state["error"] = str(e)
@@ -105,13 +106,30 @@ def _startup_backtests():
         _state["error"] = f"Backtests skipped: {e}"
 
 
+OPTIONCHAIN_AFTER = time(19, 30)  # NSE publishes the day's F&O bhavcopy in the evening
+_oc_state = {"last_run_date": None}
+
+
+def start_optionchain_update() -> bool:
+    """Backfill / top up option-chain history in a background thread (never blocks the app)."""
+    if optionchain.progress.get("running"):
+        return False
+    _oc_state["last_run_date"] = now_ist().date()
+    threading.Thread(target=optionchain.update, name="optionchain-update", daemon=True).start()
+    return True
+
+
 async def _scheduler():
+    start_optionchain_update()  # first run on a new PC downloads the history in the background
     await asyncio.to_thread(_startup_backtests)
     await asyncio.to_thread(do_scan)
     while True:
         await asyncio.sleep(SCAN_EVERY_SECONDS)
         if _market_open():
             await asyncio.to_thread(do_scan)
+        n = now_ist()
+        if n.weekday() < 5 and n.time() >= OPTIONCHAIN_AFTER and _oc_state["last_run_date"] != n.date():
+            start_optionchain_update()
 
 
 @asynccontextmanager
@@ -273,6 +291,59 @@ def paper_delete(trade_id: int):
     return {"ok": True}
 
 
+# ------------------------------------------------------------------ discovered patterns
+
+_pattern_run = {"running": False, "error": None, "started_at": None}
+
+
+def _run_patterns():
+    from ..research import discover
+    _pattern_run.update(running=True, error=None, started_at=now_ist().isoformat())
+    try:
+        discover.run(source="yahoo" if engine.broker.name == "yahoo" else engine.broker.name)
+    except Exception as e:
+        log.exception("pattern discovery failed")
+        _pattern_run["error"] = str(e)
+    finally:
+        _pattern_run["running"] = False
+
+
+@app.get("/api/patterns")
+def patterns(status: Optional[str] = None, group: Optional[str] = None, direction: Optional[int] = None,
+             profile: Optional[str] = None, min_win: float = 0.0, min_n: int = 0, firing: bool = False,
+             limit: int = 300):
+    from ..research import discover
+    data = discover.load("yahoo" if engine.broker.name == "yahoo" else engine.broker.name)
+    if not data:
+        return {"meta": None, "rules": [], "run": _pattern_run, "profiles": discover.PROFILES}
+    rules = data["rules"]
+    if status:
+        wanted = set(status.split(","))
+        rules = [r for r in rules if r["status"] in wanted]
+    if group:
+        rules = [r for r in rules if r["group"] == group]
+    if direction in (1, -1):
+        rules = [r for r in rules if r["direction"] == direction]
+    if profile:
+        rules = [r for r in rules if r["profile"] == profile]
+    rules = [r for r in rules if (r["validation"]["win_rate"] or 0) >= min_win and r["validation"]["n"] >= min_n]
+    if firing:
+        rules = [r for r in rules if r["firing_now"]]
+    meta = {k: v for k, v in data.items() if k != "rules"}
+    meta["counts"] = {s: sum(r["status"] == s for r in data["rules"])
+                      for s in ("validated", "promising", "insufficient data", "rejected")}
+    return _clean({"meta": meta, "rules": rules[:limit], "total": len(rules), "run": _pattern_run,
+                   "profiles": discover.PROFILES})
+
+
+@app.post("/api/patterns/run")
+def patterns_run():
+    if _pattern_run["running"]:
+        return {"started": False}
+    threading.Thread(target=_run_patterns, name="pattern-discovery", daemon=True).start()
+    return {"started": True}
+
+
 @app.get("/api/strategies")
 def strategies():
     out = []
@@ -389,6 +460,16 @@ def _refresh_after_settings():
 _catalog_cache: dict = {"at": 0.0, "rows": None}
 
 
+@app.get("/api/optionchain")
+def optionchain_status():
+    return _clean(optionchain.coverage())
+
+
+@app.post("/api/optionchain/update")
+def optionchain_update():
+    return {"started": start_optionchain_update()}
+
+
 @app.get("/api/universe/categories")
 def universe_categories():
     import time as _t
@@ -420,6 +501,48 @@ class TakenRequest(BaseModel):
     id: str
     taken: bool
     note: str = ""
+
+
+class TrackRequest(BaseModel):
+    row: dict
+    note: str = ""
+
+
+@app.post("/api/journal/track")
+def journal_track(req: TrackRequest):
+    """Add one suggestion to the user's journal (its outcome is then tracked automatically)."""
+    if "id" not in req.row or "signal" not in req.row:
+        raise HTTPException(400, "not a suggestion")
+    j = Journal()
+    j.record([req.row])
+    if req.note:
+        j.mark_taken(req.row["id"], False, req.note)
+    return {"ok": True}
+
+
+class JournalId(BaseModel):
+    id: str
+
+
+@app.post("/api/journal/remove")
+def journal_remove(req: JournalId):
+    Journal().remove(req.id)
+    return {"ok": True}
+
+
+@app.get("/api/forward-test")
+def forward_test():
+    """Aggregate live accuracy of every scan suggestion vs its stated confidence (no row listing)."""
+    rows = [r for r in Journal(table="forward").rows(20000) if r["outcome_r"] is not None]
+    buckets = []
+    for lo, hi in ((0, 0.4), (0.4, 0.5), (0.5, 0.6), (0.6, 0.7), (0.7, 0.8), (0.8, 1.01)):
+        b = [r for r in rows if lo <= r["confidence"] < hi]
+        if b:
+            buckets.append({"range": f"{int(lo*100)}-{min(100, int(hi*100))}%", "n": len(b),
+                            "stated": round(sum(r["confidence"] for r in b) / len(b), 3),
+                            "actual_win_rate": round(sum(r["outcome_r"] > 0 for r in b) / len(b), 3),
+                            "avg_r": round(sum(r["outcome_r"] for r in b) / len(b), 3)})
+    return {"summary": Journal(table="forward").summary(), "by_confidence": buckets}
 
 
 @app.post("/api/journal/taken")

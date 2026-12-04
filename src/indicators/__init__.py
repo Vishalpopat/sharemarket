@@ -66,28 +66,11 @@ def adx(df: pd.DataFrame, n: int = 14) -> pd.DataFrame:
 
 
 def supertrend(df: pd.DataFrame, n: int = 10, mult: float = 3.0) -> pd.DataFrame:
-    """Returns the supertrend line and direction (+1 up, -1 down)."""
-    a = atr(df, n).to_numpy()
-    hl2 = ((df["high"] + df["low"]) / 2).to_numpy()
-    close = df["close"].to_numpy()
-    upper_basic, lower_basic = hl2 + mult * a, hl2 - mult * a
-    length = len(df)
-    upper, lower = np.full(length, np.nan), np.full(length, np.nan)
-    direction = np.zeros(length)
-    line = np.full(length, np.nan)
-    for i in range(length):
-        if np.isnan(a[i]):
-            continue
-        if i == 0 or np.isnan(upper[i - 1]):
-            upper[i], lower[i], direction[i] = upper_basic[i], lower_basic[i], 1
-        else:
-            upper[i] = upper_basic[i] if (upper_basic[i] < upper[i - 1] or close[i - 1] > upper[i - 1]) else upper[i - 1]
-            lower[i] = lower_basic[i] if (lower_basic[i] > lower[i - 1] or close[i - 1] < lower[i - 1]) else lower[i - 1]
-            if direction[i - 1] == 1:
-                direction[i] = -1 if close[i] < lower[i] else 1
-            else:
-                direction[i] = 1 if close[i] > upper[i] else -1
-        line[i] = lower[i] if direction[i] == 1 else upper[i]
+    """Returns the supertrend line and direction (+1 up, -1 down). Bar-by-bar, so numba-compiled."""
+    from ..kernels import supertrend_core
+    a = atr(df, n).to_numpy(dtype=float)
+    hl2 = ((df["high"] + df["low"]) / 2).to_numpy(dtype=float)
+    line, direction = supertrend_core(hl2, df["close"].to_numpy(dtype=float), a, float(mult))
     return pd.DataFrame({"supertrend": line, "direction": direction}, index=df.index)
 
 

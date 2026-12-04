@@ -412,6 +412,10 @@ function EmptyState({ status, scanning, filtered }: { status?: Status; scanning:
 
 function PaperTradeForm({ row }: { row: SignalRow }) {
   const qc = useQueryClient()
+  const track = useMutation({
+    mutationFn: () => api.track(row),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['journal'] }),
+  })
   const o = row.option
   const [lots, setLots] = useState(String(Math.max(1, o?.lots || 1)))
   const [qty, setQty] = useState('1')
@@ -432,7 +436,7 @@ function PaperTradeForm({ row }: { row: SignalRow }) {
   return (
     <Card className="mb-4 space-y-2 border-accent/40 p-3">
       <div className="flex flex-wrap items-end gap-3">
-        <div className="text-sm font-semibold">Paper trade</div>
+        <div className="text-sm font-semibold">Virtual (paper) trade <span className="font-normal text-xs text-muted">· no real order is placed</span></div>
         {o ? (
           <label className="text-xs text-muted">
             Lots <span className="text-[10px]">(×{o.lot_size || 1})</span>
@@ -452,13 +456,22 @@ function PaperTradeForm({ row }: { row: SignalRow }) {
           Cost <span className="num text-text">{fmt.inr(cost)}</span>
         </div>
         <div className="ml-auto flex items-center gap-2">
+          {track.isSuccess ? (
+            <Link to="/journal" className="text-xs text-accent underline">
+              Tracking ✓ view journal
+            </Link>
+          ) : (
+            <Button variant="ghost" onClick={() => track.mutate()} disabled={track.isPending}>
+              {track.isPending ? 'Adding…' : 'Track in journal'}
+            </Button>
+          )}
           {open.isSuccess ? (
             <Link to="/paper" className="text-xs text-up underline">
               Logged ✓ view paper trades
             </Link>
           ) : (
             <Button onClick={() => open.mutate()} disabled={!valid || open.isPending}>
-              {open.isPending ? 'Logging…' : `Buy ${o ? o.option_type : row.signal.direction === 1 ? 'stock' : '(short) stock'}`}
+              {open.isPending ? 'Logging…' : `Virtual buy ${o ? o.option_type : row.signal.direction === 1 ? 'stock' : '(short) stock'}`}
             </Button>
           )}
         </div>

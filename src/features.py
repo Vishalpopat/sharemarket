@@ -34,6 +34,17 @@ FEATURES: dict[str, tuple[str, bool]] = {
     "vix": ("India VIX (previous close)", False),
     "vix_change": ("India VIX 5-day change, %", False),
     "confluence": ("other strategies signalling the same way in the last 3 bars", False),
+    # option chain (NSE end-of-day F&O data; empty before Jul 2024 and for non-F&O symbols)
+    "oc_pcr": ("put/call OI ratio minus 1, in the trade's direction", True),
+    "oc_pcr_change": ("5-day change in put/call OI ratio, in the trade's direction", True),
+    "oc_maxpain": ("price vs max-pain strike, in ATRs, in the trade's direction", True),
+    "oc_wall_ahead": ("room to the biggest OI wall in the trade's direction, in ATRs", False),
+    "oc_wall_behind": ("distance to the biggest OI wall behind the trade (support for longs), in ATRs", False),
+    "oc_iv": ("ATM implied volatility, %", False),
+    "oc_iv_rank": ("ATM IV percentile over the last year", False),
+    "oc_skew": ("put minus call IV (fear premium), points, in the trade's direction", True),
+    "oc_buildup": ("futures build-up: +1 long build-up, +0.5 short covering, -0.5 long unwinding, -1 short build-up; in the trade's direction", True),
+    "oc_basis": ("futures premium over spot, %, in the trade's direction", True),
     # intraday only
     "minutes_open": ("minutes since 09:15", False),
     "gap": ("today's opening gap in the trade's direction, %", True),
@@ -58,8 +69,25 @@ def _prev_session_map(values: pd.Series, index: pd.DatetimeIndex) -> np.ndarray:
     return v.reindex(dates.unique().union(v.index)).ffill().reindex(dates).to_numpy()
 
 
+OC_COLUMNS = ["pcr_oi", "pcr_change_5d", "max_pain", "call_wall", "put_wall", "atm_iv", "iv_rank", "skew",
+              "buildup", "basis_pct"]
+
+
+def _map_daily_to_bars(daily_df: pd.DataFrame, index: pd.DatetimeIndex, same_day: bool) -> pd.DataFrame:
+    """Daily rows -> bars. Daily bars use the same session's row (published that evening, before the next
+    day's entry); intraday bars use the previous session's row (today's isn't published until evening)."""
+    d = daily_df.copy()
+    d.index = pd.DatetimeIndex(d.index).tz_localize(None).normalize() if pd.DatetimeIndex(d.index).tz is None         else pd.DatetimeIndex(d.index).tz_convert(None).normalize()
+    d = d[~d.index.duplicated(keep="last")].sort_index()
+    if not same_day:
+        d = d.shift()
+    keys = index.tz_convert(None).normalize() if index.tz is not None else index.normalize()
+    allk = keys.unique().union(d.index)
+    return d.reindex(allk).ffill(limit=5).reindex(keys).set_axis(index)
+
+
 def frame_features(df: pd.DataFrame, daily: Optional[pd.DataFrame] = None,
-                   vix: Optional[pd.Series] = None) -> pd.DataFrame:
+                   vix: Optional[pd.Series] = None, oc: Optional[pd.DataFrame] = None) -> pd.DataFrame:
     """Raw (direction-neutral) per-bar features. Orient them per signal with `signal_features`."""
     c = df["close"]
     a = ind.atr(df).replace(0, np.nan)
@@ -84,6 +112,7 @@ def frame_features(df: pd.DataFrame, daily: Optional[pd.DataFrame] = None,
     f["mom_20"] = (c - c.shift(20)) / a
     f["range_pos"] = (c - lo) / (hi - lo).replace(0, np.nan) - 0.5
     f["atr"] = a
+    f["close"] = c
 
     if vix is not None and len(vix):
         f["vix"] = _prev_session_map(vix, df.index)
@@ -93,6 +122,22 @@ def frame_features(df: pd.DataFrame, daily: Optional[pd.DataFrame] = None,
         f["vix_change"] = np.nan
 
     intraday = not (df.index.normalize() == df.index).all()
+    if oc is not None and len(oc):
+        o = oc.copy()
+        # Futures build-up from the day's price move and futures OI change.
+        price_up = np.sign(o["spot"].diff())
+        oi_up = np.sign(o["fut_oi_chg"])
+        o["buildup"] = np.select(
+            [(price_up > 0) & (oi_up > 0), (price_up > 0) & (oi_up < 0), (price_up < 0) & (oi_up < 0), (price_up < 0) & (oi_up > 0)],
+            [1.0, 0.5, -0.5, -1.0], default=0.0)
+        o.loc[price_up.isna() | o["fut_oi_chg"].isna(), "buildup"] = np.nan
+        mapped = _map_daily_to_bars(o[[c for c in OC_COLUMNS if c in o.columns]], df.index, same_day=not intraday)
+        for col in OC_COLUMNS:
+            f["oc_" + col] = mapped[col] if col in mapped else np.nan
+    else:
+        for col in OC_COLUMNS:
+            f["oc_" + col] = np.nan
+
     if intraday:
         t = df.index
         f["minutes_open"] = (t.hour * 60 + t.minute) - (9 * 60 + 15)
@@ -110,11 +155,30 @@ def frame_features(df: pd.DataFrame, daily: Optional[pd.DataFrame] = None,
     return f
 
 
-def signal_features(ff: pd.DataFrame, i: int, direction: int, risk: float, style: str, confluence: int) -> dict:
-    """Features for one signal at bar i, oriented so positive = in favour of the trade."""
-    row = ff.iloc[i]
+class FeatureArrays:
+    """Column arrays of a frame_features() table, so per-signal lookups are plain array reads
+    (ff.iloc[i] per signal was a large share of backtest CPU)."""
+
+    def __init__(self, ff: pd.DataFrame):
+        self.cols = {c: ff[c].to_numpy(dtype=float) for c in ff.columns}
+
+    def row(self, i: int) -> dict:
+        return {c: v[i] for c, v in self.cols.items()}
+
+
+def signal_features(ff, i: int, direction: int, risk: float, style: str, confluence: int) -> dict:
+    """Features for one signal at bar i, oriented so positive = in favour of the trade.
+    `ff` is a frame_features() DataFrame or a FeatureArrays built from one."""
+    row = ff.row(i) if isinstance(ff, FeatureArrays) else ff.iloc[i].to_dict()
     out = {}
+    close = row.get("close", np.nan)
+    atr = row.get("atr", np.nan)
+    oc_vals = _option_chain_features(row, direction, close, atr)
     for name in feature_names(style):
+        if name in oc_vals:
+            v = oc_vals[name]
+            out[name] = None if v is None or not np.isfinite(v) else round(float(v), 4)
+            continue
         if name == "stop_atr":
             atr = row.get("atr")
             v = risk / atr if atr and np.isfinite(atr) and atr > 0 else np.nan
@@ -126,6 +190,26 @@ def signal_features(ff: pd.DataFrame, i: int, direction: int, risk: float, style
                 v = v * direction
         out[name] = None if v is None or not np.isfinite(v) else round(float(v), 4)
     return out
+
+
+def _option_chain_features(row: pd.Series, d: int, close: float, atr: float) -> dict:
+    g = lambda k: row.get("oc_" + k, np.nan)
+    ok_atr = atr is not None and np.isfinite(atr) and atr > 0 and np.isfinite(close)
+    call_wall, put_wall = g("call_wall"), g("put_wall")
+    ahead = (call_wall - close) if d == 1 else (close - put_wall)
+    behind = (close - put_wall) if d == 1 else (call_wall - close)
+    return {
+        "oc_pcr": (g("pcr_oi") - 1) * d,
+        "oc_pcr_change": g("pcr_change_5d") * d,
+        "oc_maxpain": (close - g("max_pain")) / atr * d if ok_atr else np.nan,
+        "oc_wall_ahead": ahead / atr if ok_atr else np.nan,
+        "oc_wall_behind": behind / atr if ok_atr else np.nan,
+        "oc_iv": g("atm_iv") * 100,
+        "oc_iv_rank": g("iv_rank"),
+        "oc_skew": g("skew") * 100 * d,
+        "oc_buildup": g("buildup") * d,
+        "oc_basis": g("basis_pct") * d,
+    }
 
 
 def confluence_counts(signals_by_strategy: dict[str, list], window: int = 3) -> dict[tuple[str, int], int]:

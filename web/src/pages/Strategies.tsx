@@ -5,6 +5,7 @@ import { Play } from 'lucide-react'
 import { api, fmt, type Stats } from '../api'
 import { Badge, Button, Card, Empty, Stat } from '../components/ui'
 import { EquityChart } from '../components/PriceChart'
+import { PatternsPanel } from './Patterns'
 
 function tone(v?: number) {
   return v == null ? undefined : v >= 0 ? 'up' : 'down'
@@ -22,7 +23,40 @@ function StatsRow({ s }: { s: Stats }) {
   )
 }
 
+type Tab = 'patterns' | 'builtin' | 'forward'
+
 export default function StrategiesPage() {
+  const [tab, setTab] = useState<Tab>('patterns')
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center gap-3">
+        <h1 className="text-xl font-semibold">Strategy lab</h1>
+        <div className="flex rounded-lg border border-line p-0.5 text-sm">
+          {(
+            [
+              ['patterns', 'Discovered patterns'],
+              ['builtin', 'Built-in strategies'],
+              ['forward', 'Live forward test'],
+            ] as [Tab, string][]
+          ).map(([k, l]) => (
+            <button
+              key={k}
+              onClick={() => setTab(k)}
+              className={clsx('rounded-md px-3 py-1', tab === k ? 'bg-panel-2 text-text' : 'text-muted hover:text-text')}
+            >
+              {l}
+            </button>
+          ))}
+        </div>
+      </div>
+      {tab === 'patterns' && <PatternsPanel />}
+      {tab === 'builtin' && <BuiltinStrategies />}
+      {tab === 'forward' && <ForwardTest />}
+    </div>
+  )
+}
+
+function BuiltinStrategies() {
   const qc = useQueryClient()
   const list = useQuery({ queryKey: ['strategies'], queryFn: api.strategies })
   const [selected, setSelected] = useState<string | null>(null)
@@ -34,8 +68,9 @@ export default function StrategiesPage() {
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-xl font-semibold">Strategy lab</h1>
-        <span className="text-sm text-muted">Backtests on the underlying across your watchlist, with costs, in R multiples</span>
+        <span className="text-sm text-muted">
+          The 8 built-in rule strategies, backtested on the underlying across your watchlist, with costs, in R multiples.
+        </span>
         <div className="ml-auto">
           <Button onClick={() => run.mutate()} disabled={run.isPending}>
             <Play size={14} /> Re-run all backtests
@@ -181,6 +216,57 @@ function BreakdownTable({ title, rows }: { title: string; rows: Record<string, S
             ))}
         </tbody>
       </table>
+    </Card>
+  )
+}
+
+function ForwardTest() {
+  const q = useQuery({ queryKey: ['forward-test'], queryFn: api.forwardTest, refetchInterval: 300000 })
+  if (!q.data) return null
+  const { summary: s, by_confidence: rows } = q.data
+  return (
+    <Card className="p-4">
+      <div className="mb-1 text-sm font-semibold">Live forward test</div>
+      <p className="mb-3 text-xs text-muted">
+        Every suggestion the scanner shows is logged in the background and marked against later candles. This is the honest
+        check: does a stated confidence actually win that often in live markets? (Not listed in your journal.)
+      </p>
+      {s.closed === 0 ? (
+        <div className="text-sm text-muted">No closed suggestions yet: results appear as scanned setups play out.</div>
+      ) : (
+        <>
+          <div className="mb-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <Stat label="Closed suggestions" value={s.closed} />
+            <Stat label="Live win rate" value={fmt.pct(s.win_rate)} />
+            <Stat label="Avg stated confidence" value={fmt.pct(s.avg_confidence)} />
+            <Stat label="Live avg R" value={fmt.r(s.avg_r)} tone={(s.avg_r ?? 0) >= 0 ? 'up' : 'down'} />
+          </div>
+          <table className="w-full text-sm">
+            <thead className="text-left text-xs uppercase text-muted">
+              <tr className="border-b border-line">
+                <th className="px-3 py-1.5">Stated confidence</th>
+                <th className="px-3 py-1.5 text-right">N</th>
+                <th className="px-3 py-1.5 text-right">Avg stated</th>
+                <th className="px-3 py-1.5 text-right">Actual win rate</th>
+                <th className="px-3 py-1.5 text-right">Avg R</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((b) => (
+                <tr key={b.range} className="border-b border-line/40">
+                  <td className="px-3 py-1.5">{b.range}</td>
+                  <td className="num px-3 py-1.5 text-right">{b.n}</td>
+                  <td className="num px-3 py-1.5 text-right">{fmt.pct(b.stated)}</td>
+                  <td className={clsx('num px-3 py-1.5 text-right', b.actual_win_rate >= b.stated - 0.05 ? 'text-up' : 'text-down')}>
+                    {fmt.pct(b.actual_win_rate)}
+                  </td>
+                  <td className={clsx('num px-3 py-1.5 text-right', b.avg_r >= 0 ? 'text-up' : 'text-down')}>{fmt.r(b.avg_r)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
+      )}
     </Card>
   )
 }

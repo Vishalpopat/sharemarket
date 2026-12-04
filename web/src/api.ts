@@ -326,6 +326,23 @@ export const api = {
   brokerLogin: (totp: string) => req<{ ok: boolean }>('/api/broker/login', { method: 'POST', body: JSON.stringify({ totp }) }),
   markTaken: (id: string, taken: boolean) =>
     req('/api/journal/taken', { method: 'POST', body: JSON.stringify({ id, taken }) }),
+  track: (row: SignalRow, note = '') =>
+    req<{ ok: boolean }>('/api/journal/track', { method: 'POST', body: JSON.stringify({ row, note }) }),
+  journalRemove: (id: string) => req<{ ok: boolean }>('/api/journal/remove', { method: 'POST', body: JSON.stringify({ id }) }),
+  patterns: (p: Record<string, string | number | boolean | undefined>) => {
+    const qs = new URLSearchParams(
+      Object.entries(p)
+        .filter(([, v]) => v !== undefined && v !== '' && v !== 'all')
+        .map(([k, v]) => [k, String(v)]),
+    )
+    return req<PatternResponse>(`/api/patterns?${qs}`)
+  },
+  runPatterns: () => req<{ started: boolean }>('/api/patterns/run', { method: 'POST' }),
+  forwardTest: () =>
+    req<{
+      summary: { closed: number; win_rate?: number; avg_confidence?: number; avg_r?: number }
+      by_confidence: { range: string; n: number; stated: number; actual_win_rate: number; avg_r: number }[]
+    }>('/api/forward-test'),
 }
 
 export const fmt = {
@@ -339,4 +356,47 @@ export const fmt = {
     iso ? new Date(iso).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '–',
   date: (iso: string) => new Date(iso).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short' }),
   label: (s: string) => s.replace(/_/g, ' '),
+}
+
+export interface PatternStats {
+  n: number
+  wins: number
+  win_rate: number | null
+  avg_r: number | null
+  symbols: number
+}
+
+export interface Pattern {
+  id: string
+  group: 'indices' | 'fno_stocks'
+  profile: string
+  profile_label: string
+  direction: 1 | -1
+  side: string
+  atoms: string[]
+  description: string
+  uses_option_chain: boolean
+  discovery: PatternStats
+  validation: PatternStats
+  base_disc: number
+  base_val: number
+  p_value: number | null
+  p_adjusted: number | null
+  status: 'validated' | 'promising' | 'insufficient data' | 'rejected'
+  by_year: Record<string, { n: number; win_rate: number }>
+  recent: { symbol: string; date: string }[]
+  firing_now: string[]
+}
+
+export interface PatternResponse {
+  meta: null | {
+    generated_at: string
+    source: string
+    groups: Record<string, { rows: number; symbols: number; from: string; to: string; split_date: string; rules_tested: number; shortlisted: number; seconds: number }>
+    counts: Record<string, number>
+  }
+  rules: Pattern[]
+  total?: number
+  run: { running: boolean; error: string | null; started_at: string | null }
+  profiles: Record<string, { label: string; k_target: number; k_stop: number; hold: number }>
 }

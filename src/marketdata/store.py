@@ -7,6 +7,7 @@ from pathlib import Path
 import pandas as pd
 
 from ..brokers.base import IST, BrokerClient, empty_candles
+from .fileio import read_parquet_retry, write_parquet_atomic
 
 ROOT = Path(__file__).resolve().parents[2] / "data" / "candles"
 
@@ -45,7 +46,7 @@ def load_cached(symbol: str, interval: str, source: str = "yahoo") -> pd.DataFra
     p = _path(symbol, interval, source)
     if not p.exists():
         return empty_candles()
-    df = pd.read_parquet(p)
+    df = read_parquet_retry(p)
     if df.index.tz is None:
         df.index = df.index.tz_localize(IST)
     return df
@@ -72,8 +73,7 @@ class CandleStore:
                 cached = fresh if cached.empty else pd.concat([cached, fresh])
                 cached = cached[~cached.index.duplicated(keep="last")].sort_index()
                 path = _path(symbol, interval, self.broker.name)
-                path.parent.mkdir(parents=True, exist_ok=True)
-                cached.to_parquet(path)
+                write_parquet_atomic(cached, path)
 
         return cached[cached.index >= start]
 
