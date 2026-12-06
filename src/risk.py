@@ -40,8 +40,11 @@ def trade_risk(t: dict) -> float:
     return 0.0
 
 
-def portfolio_state(marked_trades: list[dict], capital: float, today: Optional[date] = None) -> dict:
+def portfolio_state(marked_trades: list[dict], capital: float, today: Optional[date] = None,
+                    broker_positions: Optional[list[dict]] = None) -> dict:
+    """Paper trades plus (optionally) real broker positions from src.broker_positions.as_risk_positions."""
     today = today or date.today()
+    broker_positions = broker_positions or []
     open_ = [t for t in marked_trades if t["status"] == "open"]
     closed_today = [t for t in marked_trades if t["status"] == "closed" and t.get("exit_time")
                     and datetime.fromisoformat(t["exit_time"]).date() == today]
@@ -49,15 +52,19 @@ def portfolio_state(marked_trades: list[dict], capital: float, today: Optional[d
     open_risk = sum(trade_risk(t) for t in open_)
     pnl_today = sum(t.get("pnl") or 0 for t in closed_today) + sum(t.get("pnl") or 0 for t in open_)
     sectors: dict[str, int] = {}
-    for t in open_:
-        sec = sector_of(t["symbol"])
+    for sym in [t["symbol"] for t in open_] + [b["symbol"] for b in broker_positions]:
+        sec = sector_of(sym)
         sectors[sec] = sectors.get(sec, 0) + 1
+    open_risk += sum(b["risk"] or 0 for b in broker_positions)
+    uncapped = [b["symbol"] for b in broker_positions if b["risk"] is None]
     return {
-        "open_positions": len(open_), "open_risk": round(open_risk, 2),
+        "open_positions": len(open_) + len(broker_positions), "open_risk": round(open_risk, 2),
+        "broker_positions": len(broker_positions), "broker_uncapped": uncapped,
         "open_risk_pct": round(open_risk / capital, 4) if capital else None,
         "new_today": len(opened_today), "pnl_today": round(pnl_today, 2),
         "pnl_today_pct": round(pnl_today / capital, 4) if capital else None,
-        "sectors": sectors, "open_symbols": sorted({t["symbol"] for t in open_}),
+        "sectors": sectors,
+        "open_symbols": sorted({t["symbol"] for t in open_} | {b["symbol"] for b in broker_positions}),
     }
 
 

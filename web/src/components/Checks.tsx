@@ -129,6 +129,13 @@ export function PortfolioBar({ p }: { p: Portfolio }) {
       <span className={(s.pnl_today_pct ?? 0) < 0 ? 'text-down' : 'text-up'}>
         P&L today <b className="num">{fmt.inr(s.pnl_today)}</b>
       </span>
+      {p.real?.available && p.real.positions > 0 && (
+        <span className="text-muted" title="Change in Settings > Portfolio risk limits">
+          {p.real.counted
+            ? `incl. ${p.real.positions} real mStock position${p.real.positions > 1 ? 's' : ''}`
+            : `${p.real.positions} real mStock position${p.real.positions > 1 ? 's' : ''} not counted`}
+        </span>
+      )}
       {(over || lossHit) && (
         <span className="text-down">
           {lossHit ? 'Daily loss limit reached: new trades blocked' : 'Limit reached: new suggestions are blocked'}

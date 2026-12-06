@@ -31,6 +31,36 @@ export interface Confidence {
   raw_regime_win_rate: number | null
 }
 
+export interface PayoffLeg {
+  side: 'BUY' | 'SELL'
+  option_type: 'CE' | 'PE'
+  strike: number
+  premium: number
+  qty: number
+}
+
+export interface Payoff {
+  legs: PayoffLeg[]
+  spot: number
+  net_premium: number
+  breakevens: number[]
+  max_profit: number | null
+  max_profit_unlimited: boolean
+  max_loss: number | null
+  max_loss_unlimited: boolean
+  capital: number | null
+  capital_note: string
+  days_to_expiry: number
+  iv: number
+  curve: { s: number; expiry: number; today: number | null }[]
+}
+
+export interface PayoffSet {
+  per: string
+  single: Payoff
+  spread?: Payoff
+}
+
 export interface OptionTrade {
   underlying: string
   option_type: 'CE' | 'PE'
@@ -53,7 +83,8 @@ export interface OptionTrade {
   iv_rank?: number | null
   structure?: 'single_option' | 'debit_spread'
   structure_reason?: string
-  spread?: { buy_strike: number; sell_strike: number; debit: number; max_profit: number; cost_saving_pct: number | null }
+  spread?: { buy_strike: number; sell_strike: number; debit: number; max_profit: number; cost_saving_pct: number | null; sell_premium?: number }
+  payoff?: PayoffSet
   liquidity?: { checked: boolean; liquid?: boolean; oi?: number; volume?: number; as_of?: string; note?: string; alternative_strike?: number }
 }
 
@@ -114,6 +145,41 @@ export interface Portfolio {
   state: { open_positions: number; open_risk: number; open_risk_pct: number | null; new_today: number; pnl_today: number; pnl_today_pct: number | null; sectors: Record<string, number>; open_symbols: string[] }
   limits: { max_open_positions: number; max_total_risk_pct: number; max_per_sector: number; max_new_per_day: number; daily_loss_limit_pct: number }
   capital: number
+  real?: { available: boolean; positions: number; counted: boolean }
+}
+
+export interface BrokerPosition {
+  symbol: string
+  name: string
+  exchange: string
+  product: string | null
+  instrument: string
+  option_type: string | null
+  strike: number | null
+  expiry: string | null
+  qty: number
+  avg_price: number
+  lot_size: number | null
+  ltp: number | null
+  pnl: number | null
+}
+
+export interface BrokerHolding {
+  name: string
+  isin: string | null
+  qty: number
+  avg_price: number
+  ltp: number | null
+  close: number | null
+  pnl: number | null
+}
+
+export interface BrokerAccount {
+  available: boolean
+  positions: BrokerPosition[]
+  holdings: BrokerHolding[]
+  error: string | null
+  fetched_at: string | null
 }
 
 export interface MarketEvent {
@@ -328,6 +394,7 @@ export interface Settings {
   max_new_per_day?: number
   daily_loss_limit_pct?: number
   alerts_enabled?: boolean
+  include_broker_positions?: boolean
   alert_min_confidence?: number
 }
 
@@ -422,6 +489,7 @@ export const api = {
   runPatterns: () => req<{ started: boolean }>('/api/patterns/run', { method: 'POST' }),
   picks: () => req<PicksResponse>('/api/picks'),
   portfolio: () => req<Portfolio>('/api/portfolio'),
+  brokerAccount: (refresh = false) => req<BrokerAccount>(`/api/broker/positions${refresh ? '?refresh=true' : ''}`),
   events: () => req<{ events: MarketEvent[] }>('/api/events'),
   addEvent: (e: { date: string; label: string; symbol?: string }) =>
     req<MarketEvent>('/api/events', { method: 'POST', body: JSON.stringify(e) }),

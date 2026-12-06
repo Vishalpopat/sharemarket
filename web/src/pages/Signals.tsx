@@ -6,6 +6,7 @@ import { api, fmt, type SignalRow, type Status } from '../api'
 import { Badge, Button, Card, ConfidenceMeter, Empty, Stat } from '../components/ui'
 import { PriceChart, type Level } from '../components/PriceChart'
 import { CheckList, CheckSummary, PortfolioBar, StructureInfo } from '../components/Checks'
+import { PayoffPanel } from '../components/Payoff'
 import { PicksPanel } from './Picks'
 import { SymbolPicker } from '../components/SymbolPicker'
 import { Link, useNavigate } from 'react-router-dom'
@@ -415,6 +416,7 @@ export function SignalDetail({ row, onClose }: { row: SignalRow; onClose: () => 
               <Stat label="Entry type" value={s.entry_type === 'stop' ? 'on break' : 'market'} />
             </div>
             <StructureInfo o={o} />
+            {o.payoff && <PayoffPanel set={o.payoff} preferSpread={o.structure === 'debit_spread'} />}
             {o.notes.map((n) => (
               <div key={n} className="flex gap-2 text-xs text-warn">
                 <AlertTriangle size={14} className="shrink-0" /> {n}

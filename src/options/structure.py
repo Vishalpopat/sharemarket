@@ -8,14 +8,17 @@
 """
 from __future__ import annotations
 
+import logging
 import math
 from datetime import date, datetime, time
 from typing import Optional
 
 import pandas as pd
 
-from . import price
+from . import payoff, price
 from ..marketdata import optionchain, universe
+
+log = logging.getLogger(__name__)
 
 RICH_IV_RANK = 0.60
 MIN_OI_LOTS = {"index": 500, "stock": 50}
@@ -88,6 +91,7 @@ def enhance(opt: dict, sig, now: datetime) -> dict:
         width = abs(short_strike - opt["strike"])
         opt["spread"] = {"buy_strike": opt["strike"], "sell_strike": float(short_strike),
                          "debit": round(debit, 2), "max_profit": round(width - debit, 2),
+                         "sell_premium": round(opt["premium_entry"] - debit, 2),
                          "cost_saving_pct": round(1 - debit / opt["premium_entry"], 3) if opt["premium_entry"] else None}
     rich = rank is not None and rank >= RICH_IV_RANK
     opt["structure"] = "debit_spread" if (rich and opt.get("spread")) else "single_option"
@@ -96,6 +100,10 @@ def enhance(opt: dict, sig, now: datetime) -> dict:
         if opt["structure"] == "debit_spread" else
         (f"IV rank {rank:.0%}: premiums are not expensive, a single option is fine" if rank is not None
          else "IV rank unknown (no option-chain history yet)"))
+    try:
+        opt["payoff"] = payoff.for_suggestion(opt, sig.entry)
+    except Exception as e:  # advisory; never drop the suggestion
+        log.info("payoff for %s failed: %s", sym, e)
     liq = liquidity(sym, cp, opt["strike"], opt.get("lot_size") or 0)
     opt["liquidity"] = liq
     if liq.get("checked") and not liq.get("liquid") and liq.get("note"):

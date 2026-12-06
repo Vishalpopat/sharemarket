@@ -5,6 +5,7 @@ import clsx from 'clsx'
 import { api, fmt, type Pick, type SignalRow } from '../api'
 import { Badge, Card, Empty, Stat } from '../components/ui'
 import { CheckList, CheckSummary, StructureInfo } from '../components/Checks'
+import { PayoffPanel } from '../components/Payoff'
 import { PaperTradeForm } from './Signals'
 
 export function PicksPanel() {
@@ -113,6 +114,7 @@ function PickCard({ p, expanded, onToggle }: { p: Pick; expanded: boolean; onTog
             ))}
           </ul>
           {o && <StructureInfo o={o} />}
+          {o?.payoff && <PayoffPanel set={o.payoff} preferSpread={o.structure === 'debit_spread'} />}
           <CheckList checks={p.checks} risk={p.risk} />
           <PaperTradeForm row={p as unknown as SignalRow} />
         </div>

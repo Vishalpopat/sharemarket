@@ -153,6 +153,68 @@ class MStockTypeB(MStockBase):
         return OptionChain(underlying=underlying.upper(), spot=float(spot), expiry=expiry, quotes=quotes)
 
 
+    # ------------------------------------------------------------ read-only account views
+    @staticmethod
+    def _f(v) -> float:
+        try:
+            return float(v)
+        except (TypeError, ValueError):
+            return 0.0
+
+    def _ltps(self, pairs: list[tuple[str, str]]) -> dict[tuple[str, str], float]:
+        by_ex: dict[str, list[str]] = {}
+        for ex, tok in pairs:
+            if tok:
+                by_ex.setdefault(ex, []).append(tok)
+        if not by_ex:
+            return {}
+        body = self._call("POST", "typeb/instruments/quote", data_api=True,
+                          json_body={"mode": "LTP", "exchangeTokens": by_ex})
+        data = body.get("data") or {}
+        return {(str(i.get("exchange", "")).upper(), str(i.get("symbolToken"))): self._f(i.get("ltp"))
+                for i in (data.get("fetched") or []) if isinstance(data, dict)}
+
+    def positions(self) -> list[dict]:
+        """Open net positions (read-only GET typeb/portfolio/positions), with live LTP and P&L."""
+        body = self._call("GET", "typeb/portfolio/positions")
+        out = []
+        for r in body.get("data") or []:
+            qty = int(self._f(r.get("netqty")))
+            if qty == 0:
+                continue
+            inst = str(r.get("instrumenttype") or "").upper()
+            ex = str(r.get("exchange") or "NSE").upper()
+            if inst.startswith(("OPT", "FUT")):
+                ex = "BFO" if ex in ("BSE", "BFO") else "NFO"
+            name = str(r.get("symbolname") or r.get("tradingsymbol") or "")
+            out.append({
+                "symbol": name.split("-")[0].strip().upper(), "name": name, "exchange": ex,
+                "token": str(r.get("symboltoken") or ""), "product": r.get("producttype"), "instrument": inst,
+                "option_type": (r.get("optiontype") or None) if inst.startswith("OPT") else None,
+                "strike": self._f(r.get("strikeprice")) or None, "expiry": r.get("expirydate") or None,
+                "qty": qty, "avg_price": self._f(r.get("netprice") or r.get("avgnetprice")),
+                "lot_size": int(self._f(r.get("lotsize"))) or None,
+            })
+        ltp = self._ltps([(p["exchange"], p["token"]) for p in out]) if out else {}
+        for p in out:
+            p["ltp"] = ltp.get((p["exchange"], p["token"]))
+            p["pnl"] = round((p["ltp"] - p["avg_price"]) * p["qty"], 2) if p["ltp"] else None
+        return out
+
+    def holdings(self) -> list[dict]:
+        """Delivery holdings (read-only GET typeb/portfolio/holdings)."""
+        body = self._call("GET", "typeb/portfolio/holdings")
+        out = []
+        for r in body.get("data") or []:
+            qty, avg, ltp = int(self._f(r.get("quantity"))), self._f(r.get("averageprice")), self._f(r.get("ltp"))
+            if qty == 0:
+                continue
+            out.append({"name": r.get("tradingsymbol"), "isin": r.get("isin"), "token": str(r.get("symboltoken") or ""),
+                        "qty": qty, "avg_price": avg, "ltp": ltp or None, "close": self._f(r.get("close")) or None,
+                        "pnl": round((ltp - avg) * qty, 2) if ltp else None})
+        return out
+
+
 def make_client(kind: str) -> MStockBase:
     kind = kind.upper()
     if kind == "A":

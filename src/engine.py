@@ -58,6 +58,7 @@ DEFAULT_SETTINGS = {
     "daily_loss_limit_pct": 0.03,
     # alerts (see src/alerts.py)
     "alerts_enabled": True,
+    "include_broker_positions": False,  # count real mStock positions in the risk limits
     "alert_min_confidence": 0.60,
 }
 LEGACY_KEYS = {"watchlist"}
@@ -307,11 +308,11 @@ class Engine:
         return frames
 
     def _live_chain_client(self):
-        """mStock Type B as a live option-chain source when the data source (e.g. Yahoo) has none.
+        """mStock Type B as the live option-chain / account source when the data source is not Type B itself.
         Its login is single-flight with a cooldown/hard block on failure, so this cannot hammer the account."""
         if not self._chain_client_tried:
             self._chain_client_tried = True
-            if os.getenv("MSTOCK_TYPEB_API_KEY") and not self.broker.name.startswith("mstock"):
+            if os.getenv("MSTOCK_TYPEB_API_KEY") and self.broker.name != "mstock_b":
                 try:
                     from .brokers.mstock import make_client
                     self._chain_client = make_client("B")

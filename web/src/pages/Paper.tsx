@@ -121,6 +121,110 @@ export default function PaperPage() {
         entry and the time left to expiry. They ignore IV changes, so check the real quote before acting. With mStock connected,
         live option prices replace them.
       </p>
+
+      <RealAccount />
+    </div>
+  )
+}
+
+/** Read-only view of the real mStock account. Nothing here can place, change or close a position. */
+function RealAccount() {
+  const q = useQuery({ queryKey: ['broker-account'], queryFn: () => api.brokerAccount(), refetchInterval: 60000 })
+  const qc = useQueryClient()
+  const refresh = useMutation({
+    mutationFn: () => api.brokerAccount(true),
+    onSuccess: (d) => qc.setQueryData(['broker-account'], d),
+  })
+  const d = q.data
+  const posPnl = (d?.positions ?? []).reduce((a, p) => a + (p.pnl ?? 0), 0)
+  const holdPnl = (d?.holdings ?? []).reduce((a, h) => a + (h.pnl ?? 0), 0)
+  return (
+    <div className="space-y-3 border-t border-line pt-5">
+      <div className="flex flex-wrap items-baseline gap-3">
+        <h2 className="text-lg font-semibold">Real account (mStock)</h2>
+        <span className="text-sm text-muted">Read-only view: this app never places, changes or closes real positions.</span>
+        <span className="ml-auto" />
+        <Button variant="ghost" onClick={() => refresh.mutate()} disabled={refresh.isPending}>
+          {refresh.isPending ? 'Refreshing…' : 'Refresh'}
+        </Button>
+      </div>
+      {q.isLoading && <Empty>Loading account…</Empty>}
+      {d && !d.available && <Empty>Real account not available: {d.error ?? 'no broker connected'}</Empty>}
+      {d?.available && (
+        <>
+          <Card className="overflow-x-auto">
+            <div className="flex items-baseline gap-3 px-3 pt-3 text-sm">
+              <span className="font-medium">Open F&O positions ({d.positions.length})</span>
+              <span className={clsx('num', posPnl >= 0 ? 'text-up' : 'text-down')}>{fmt.inr(posPnl)}</span>
+            </div>
+            {d.positions.length === 0 ? (
+              <div className="px-3 py-4 text-sm text-muted">No open positions.</div>
+            ) : (
+              <table className="w-full min-w-[800px] text-sm">
+                <thead className="text-left text-xs uppercase text-muted">
+                  <tr className="border-b border-line">
+                    <th className="px-3 py-2">Contract</th>
+                    <th className="px-3 py-2">Product</th>
+                    <th className="px-3 py-2 text-right">Qty</th>
+                    <th className="px-3 py-2 text-right">Avg price</th>
+                    <th className="px-3 py-2 text-right">LTP</th>
+                    <th className="px-3 py-2 text-right">P&L</th>
+                  </tr>
+                </thead>
+                <tbody className="num">
+                  {d.positions.map((p) => (
+                    <tr key={p.name + p.product} className="border-b border-line/40">
+                      <td className="px-3 py-2">
+                        <Link to={`/analyze/${encodeURIComponent(p.symbol)}`} className="hover:text-accent">
+                          {p.name}
+                        </Link>
+                      </td>
+                      <td className="px-3 py-2 text-muted">{p.product ?? '–'}</td>
+                      <td className={clsx('px-3 py-2 text-right', p.qty < 0 && 'text-down')}>{p.qty}</td>
+                      <td className="px-3 py-2 text-right">{fmt.n(p.avg_price)}</td>
+                      <td className="px-3 py-2 text-right">{fmt.n(p.ltp)}</td>
+                      <td className={clsx('px-3 py-2 text-right', (p.pnl ?? 0) >= 0 ? 'text-up' : 'text-down')}>{fmt.inr(p.pnl)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </Card>
+          <Card className="overflow-x-auto">
+            <div className="flex items-baseline gap-3 px-3 pt-3 text-sm">
+              <span className="font-medium">Holdings ({d.holdings.length})</span>
+              <span className={clsx('num', holdPnl >= 0 ? 'text-up' : 'text-down')}>{fmt.inr(holdPnl)}</span>
+            </div>
+            {d.holdings.length === 0 ? (
+              <div className="px-3 py-4 text-sm text-muted">No holdings.</div>
+            ) : (
+              <table className="w-full min-w-[700px] text-sm">
+                <thead className="text-left text-xs uppercase text-muted">
+                  <tr className="border-b border-line">
+                    <th className="px-3 py-2">Stock</th>
+                    <th className="px-3 py-2 text-right">Qty</th>
+                    <th className="px-3 py-2 text-right">Avg price</th>
+                    <th className="px-3 py-2 text-right">LTP</th>
+                    <th className="px-3 py-2 text-right">P&L</th>
+                  </tr>
+                </thead>
+                <tbody className="num">
+                  {d.holdings.map((h) => (
+                    <tr key={h.isin ?? h.name} className="border-b border-line/40">
+                      <td className="px-3 py-2">{h.name}</td>
+                      <td className="px-3 py-2 text-right">{h.qty}</td>
+                      <td className="px-3 py-2 text-right">{fmt.n(h.avg_price)}</td>
+                      <td className="px-3 py-2 text-right">{fmt.n(h.ltp)}</td>
+                      <td className={clsx('px-3 py-2 text-right', (h.pnl ?? 0) >= 0 ? 'text-up' : 'text-down')}>{fmt.inr(h.pnl)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </Card>
+          <p className="text-xs text-muted">Updated {fmt.time(d.fetched_at)} · refreshes every minute.</p>
+        </>
+      )}
     </div>
   )
 }

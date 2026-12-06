@@ -35,6 +35,7 @@ export default function SettingsPage() {
         max_open_positions: s.max_open_positions, max_total_risk_pct: s.max_total_risk_pct,
         max_per_sector: s.max_per_sector, max_new_per_day: s.max_new_per_day,
         daily_loss_limit_pct: s.daily_loss_limit_pct, alerts_enabled: s.alerts_enabled,
+        include_broker_positions: s.include_broker_positions,
         alert_min_confidence: s.alert_min_confidence,
       }),
     onSuccess: () => {
@@ -223,7 +224,7 @@ export default function SettingsPage() {
         <div className="self-end text-xs text-muted">Below Medium = Low.</div>
 
         <div className="sm:col-span-3">
-          <SectionTitle title="Portfolio risk limits" hint="Suggestions that would break these are marked blocked (based on your open paper trades)" />
+          <SectionTitle title="Portfolio risk limits" hint="Suggestions that would break these are marked blocked (based on your open paper trades, plus real mStock positions if counted below)" />
         </div>
         <Field label="Max open positions">
           <NumInput value={draft.max_open_positions ?? 5} onChange={(v) => set({ max_open_positions: v })} />
@@ -239,6 +240,16 @@ export default function SettingsPage() {
         </Field>
         <Field label="Daily loss limit (% of capital)">
           <PctInput value={draft.daily_loss_limit_pct ?? 0.03} onChange={(v) => set({ daily_loss_limit_pct: v })} />
+        </Field>
+        <Field label="Count real mStock positions">
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={draft.include_broker_positions ?? false}
+              onChange={(e) => set({ include_broker_positions: e.target.checked })}
+            />
+            {draft.include_broker_positions ? 'Yes: real positions use up the limits above' : 'No: paper trades only'}
+          </label>
         </Field>
         <Field label="Skip option buying when India VIX above (blank = off)">
           <input

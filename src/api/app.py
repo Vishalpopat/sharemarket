@@ -25,7 +25,7 @@ from .. import alerts, backtest, gates, indicators as ind, paper, picks as picks
 from ..options import structure
 from ..options.mapper import map_signal
 from ..research import verdicts
-from .. import safety
+from .. import broker_positions, safety
 import os
 
 from ..brokers import SOURCES, get_broker, load_env
@@ -238,8 +238,15 @@ def broker_login(req: BrokerLogin, bg: BackgroundTasks):
     return {"ok": True}
 
 
+def _broker_risk_positions(settings: dict) -> list[dict]:
+    """Real account positions for the risk limits (when enabled in Settings); cached, empty without a broker."""
+    if not settings.get("include_broker_positions"):
+        return []
+    return broker_positions.as_risk_positions(broker_positions.fetch(engine))
+
+
 def _with_risk(rows: list[dict], marked: list[dict], settings: dict) -> list[dict]:
-    state = risk_mod.portfolio_state(marked, settings["capital"])
+    state = risk_mod.portfolio_state(marked, settings["capital"], broker_positions=_broker_risk_positions(settings))
     return risk_mod.apply_limits([dict(r) for r in rows], state, settings["capital"], settings)
 
 
@@ -256,13 +263,22 @@ def signals(style: Optional[str] = None):
     return _clean({"scanned_at": _state["scanned_at"], "signals": rows})
 
 
+@app.get("/api/broker/positions")
+def broker_account(refresh: bool = False):
+    """Read-only view of the real broker account: open positions and holdings (never modifies anything)."""
+    return _clean(broker_positions.fetch(engine, max_age=0 if refresh else broker_positions.CACHE_SECONDS))
+
+
 @app.get("/api/portfolio")
 def portfolio():
     settings = load_settings()
     marked = _marked(paper.PaperBook().rows())
-    state = risk_mod.portfolio_state(marked, settings["capital"])
+    state = risk_mod.portfolio_state(marked, settings["capital"], broker_positions=_broker_risk_positions(settings))
     limits = {k: settings.get(k, v) for k, v in risk_mod.DEFAULT_LIMITS.items()}
-    return _clean({"state": state, "limits": limits, "capital": settings["capital"]})
+    acct = broker_positions.fetch(engine)
+    real = {"available": acct["available"], "positions": len(acct["positions"]),
+            "counted": bool(settings.get("include_broker_positions")) and acct["available"]}
+    return _clean({"state": state, "limits": limits, "capital": settings["capital"], "real": real})
 
 
 # ------------------------------------------------------------------ monthly picks

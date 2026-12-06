@@ -645,3 +645,77 @@ def test_api_has_no_order_routes_and_refuses_order_paths():
     ok = SimpleNamespace(url=SimpleNamespace(path="/api/paper"))
     assert asyncio.run(refuse_order_requests(ok, passthrough)) == "routed"
     assert status()["orders_enabled"] is False
+
+
+def test_payoff_single_and_spreads():
+    from src.options.payoff import Leg, analyse
+    # Long call: lose the premium below the strike, unlimited upside, break-even = strike + premium.
+    a = analyse([Leg("BUY", "CE", 100, 5, 10)], spot=100, iv=0.2, days_to_expiry=10)
+    assert a["breakevens"] == [105.0] and a["max_loss"] == -50.0 and a["max_profit_unlimited"]
+    assert a["capital"] == 50.0 and a["net_premium"] == -50.0
+    # Long put: max profit at S=0.
+    p = analyse([Leg("BUY", "PE", 100, 4, 1)], spot=100, iv=0.2, days_to_expiry=10)
+    assert p["breakevens"] == [96.0] and p["max_profit"] == 96.0 and p["max_loss"] == -4.0
+    # Bull call spread 100/110 for 4 debit: BE 104, max profit 6, max loss 4.
+    s = analyse([Leg("BUY", "CE", 100, 6, 1), Leg("SELL", "CE", 110, 2, 1)], spot=102, iv=0.2, days_to_expiry=5)
+    assert s["breakevens"] == [104.0] and s["max_profit"] == 6.0 and s["max_loss"] == -4.0
+    # Bull put credit spread 95/90 for 2 credit: BE 93, max profit 2, max loss 3, capital ~ max loss.
+    c = analyse([Leg("SELL", "PE", 95, 3, 1), Leg("BUY", "PE", 90, 1, 1)], spot=100, iv=0.2, days_to_expiry=5)
+    assert c["breakevens"] == [93.0] and c["max_profit"] == 2.0 and c["max_loss"] == -3.0 and c["capital"] == 3.0
+    # Naked short call: unlimited loss, no capital estimate.
+    n = analyse([Leg("SELL", "CE", 100, 5, 1)], spot=100, iv=0.2, days_to_expiry=5)
+    assert n["max_loss_unlimited"] and n["capital"] is None
+    # Iron condor: two break-evens.
+    ic = analyse([Leg("SELL", "PE", 95, 2, 1), Leg("BUY", "PE", 90, 1, 1),
+                  Leg("SELL", "CE", 105, 2, 1), Leg("BUY", "CE", 110, 1, 1)], spot=100, iv=0.2, days_to_expiry=5)
+    assert ic["breakevens"] == [93.0, 107.0] and ic["max_profit"] == 2.0 and ic["max_loss"] == -3.0
+    assert len(a["curve"]) == 81 and a["curve"][0]["today"] is not None
+
+
+def test_type_b_positions_and_holdings_read_only(monkeypatch):
+    from src.brokers.mstock import MStockTypeB
+    from src.brokers.mstock import common
+    from src.safety import check_broker_request, TradingDisabled
+    import pytest
+    monkeypatch.setattr(common, "load_session", lambda *a: "TOKEN")
+    c = MStockTypeB("KEYB1234", "MA0000001", "pw", None)
+    calls = []
+
+    def fake_call(method, path, **kw):
+        check_broker_request(method, path)  # every call must be allowlisted read-only
+        calls.append((method, path))
+        if path.endswith("positions"):
+            return {"status": "true", "data": [
+                {"exchange": "NSE", "symboltoken": "50374", "producttype": "CARRYFORWARD", "tradingsymbol": "",
+                 "symbolname": "NIFTY-07Nov2024-24000-CE", "instrumenttype": "OPTIDX", "netqty": "50",
+                 "netprice": "800.5", "strikeprice": "24000", "optiontype": "CE", "expirydate": "07-Nov-2024", "lotsize": "25"},
+                {"exchange": "NSE", "symboltoken": "1", "symbolname": "X-closed", "instrumenttype": "OPTIDX", "netqty": "0"}]}
+        if path.endswith("holdings"):
+            return {"status": "true", "data": [{"tradingsymbol": "ABC", "isin": "INE1", "quantity": 10, "averageprice": 30,
+                                                "ltp": 84.7, "symboltoken": "11377"}]}
+        return {"status": True, "data": {"fetched": [{"exchange": "NFO", "symbolToken": "50374", "ltp": 810.5}]}}
+
+    monkeypatch.setattr(c, "_call", fake_call)
+    pos = c.positions()
+    assert len(pos) == 1 and pos[0]["symbol"] == "NIFTY" and pos[0]["exchange"] == "NFO"
+    assert pos[0]["qty"] == 50 and pos[0]["ltp"] == 810.5 and pos[0]["pnl"] == 500.0
+    h = c.holdings()
+    assert h[0]["qty"] == 10 and h[0]["pnl"] == 547.0
+    assert ("GET", "typeb/portfolio/positions") in calls and ("GET", "typeb/portfolio/holdings") in calls
+    with pytest.raises(TradingDisabled):
+        check_broker_request("POST", "typeb/portfolio/convertposition")
+    with pytest.raises(TradingDisabled):
+        check_broker_request("POST", "typeb/portfolio/positions")  # wrong method is refused too
+
+
+def test_risk_counts_real_positions():
+    from src import risk
+    from src.broker_positions import as_risk_positions
+    data = {"positions": [{"symbol": "CANBK", "qty": 100, "avg_price": 4.0, "option_type": "CE", "pnl": 10},
+                          {"symbol": "NIFTY", "qty": -65, "avg_price": 100.0, "option_type": "PE", "pnl": -5}]}
+    real = as_risk_positions(data)
+    assert real[0]["risk"] == 400.0 and real[1]["risk"] is None   # short option: no capped risk
+    st = risk.portfolio_state([], 100000, broker_positions=real)
+    assert st["open_positions"] == 2 and st["open_risk"] == 400.0 and "CANBK" in st["open_symbols"]
+    assert st["broker_uncapped"] == ["NIFTY"]
+    assert risk.portfolio_state([], 100000)["open_positions"] == 0

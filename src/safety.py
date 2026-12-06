@@ -55,6 +55,9 @@ _ALLOWED = [
     ("POST", r"typeb/instruments/historical"),
     ("GET", r"type[ab]/getoptionchainmaster/\w+(/\w+/\w+)?"),
     ("GET", r"type[ab]/GetOptionChain/\w+/\w+/\w+"),
+    # Read-only views of the account (Type B docs: Portfolio / Position pages). Never convertposition.
+    ("GET", r"typeb/portfolio/holdings"),
+    ("GET", r"typeb/portfolio/positions"),
 ]
 _ALLOWED_RE = [(m, re.compile(p + r"/?", re.IGNORECASE)) for m, p in _ALLOWED]
 
