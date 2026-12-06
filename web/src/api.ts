@@ -50,6 +50,24 @@ export interface OptionTrade {
   capital_required: number | null
   max_loss: number | null
   notes: string[]
+  iv_rank?: number | null
+  structure?: 'single_option' | 'debit_spread'
+  structure_reason?: string
+  spread?: { buy_strike: number; sell_strike: number; debit: number; max_profit: number; cost_saving_pct: number | null }
+  liquidity?: { checked: boolean; liquid?: boolean; oi?: number; volume?: number; as_of?: string; note?: string; alternative_strike?: number }
+}
+
+export interface Check {
+  type: 'regime' | 'vix' | 'event'
+  level: 'block' | 'warn' | 'info'
+  message: string
+}
+
+export interface RiskCheck {
+  allowed: boolean
+  reasons: string[]
+  sector: string
+  trade_risk: number
 }
 
 export interface SignalRow {
@@ -63,6 +81,58 @@ export interface SignalRow {
   option: OptionTrade | null // null when the stock has no F&O contracts
   rank_score: number
   confluence: string[]
+  checks?: Check[]
+  blocked?: boolean
+  risk?: RiskCheck
+}
+
+export interface Pick extends Omit<SignalRow, 'status' | 'generated_at' | 'strategy_description' | 'confidence' | 'rank_score' | 'confluence'> {
+  symbol: string
+  setups: string[]
+  setup_labels: string[]
+  reasons: string[]
+  sector: string | null
+  momentum_12_1_pct: number
+  pct_of_52w_high: number
+  ret_6m_pct: number
+  lot_size: number | null
+  research: Record<string, { win_rate: number; avg_ret_pct: number; months: number; years_positive: string; older_win_rate?: number; older_avg_ret_pct?: number } | null>
+  confidence: { probability: number; source: string }
+}
+
+export interface PicksResponse {
+  as_of: string | null
+  sessions_since?: number
+  hold_sessions?: number
+  best_sector?: string | null
+  universe_size?: number
+  picks: Pick[]
+  setups?: Record<string, string>
+}
+
+export interface Portfolio {
+  state: { open_positions: number; open_risk: number; open_risk_pct: number | null; new_today: number; pnl_today: number; pnl_today_pct: number | null; sectors: Record<string, number>; open_symbols: string[] }
+  limits: { max_open_positions: number; max_total_risk_pct: number; max_per_sector: number; max_new_per_day: number; daily_loss_limit_pct: number }
+  capital: number
+}
+
+export interface MarketEvent {
+  id?: string
+  date: string
+  symbol: string | null
+  label: string
+  kind: 'results' | 'corporate' | 'holiday' | 'macro'
+  source: string
+}
+
+export interface AlertRow {
+  id: number
+  created_at: string
+  kind: 'suggestion' | 'paper'
+  level: 'info' | 'good' | 'warn'
+  title: string
+  body: string
+  link: string
 }
 
 export interface Stats {
@@ -247,6 +317,16 @@ export interface Settings {
   sources?: Record<string, string>
   credentials?: Record<string, boolean>
   active_source?: string
+  conf_high?: number
+  conf_medium?: number
+  max_vix_for_buying?: number | null
+  max_open_positions?: number
+  max_total_risk_pct?: number
+  max_per_sector?: number
+  max_new_per_day?: number
+  daily_loss_limit_pct?: number
+  alerts_enabled?: boolean
+  alert_min_confidence?: number
 }
 
 export interface SymbolHit {
@@ -338,6 +418,13 @@ export const api = {
     return req<PatternResponse>(`/api/patterns?${qs}`)
   },
   runPatterns: () => req<{ started: boolean }>('/api/patterns/run', { method: 'POST' }),
+  picks: () => req<PicksResponse>('/api/picks'),
+  portfolio: () => req<Portfolio>('/api/portfolio'),
+  events: () => req<{ events: MarketEvent[] }>('/api/events'),
+  addEvent: (e: { date: string; label: string; symbol?: string }) =>
+    req<MarketEvent>('/api/events', { method: 'POST', body: JSON.stringify(e) }),
+  removeEvent: (id: string) => req<{ ok: boolean }>(`/api/events/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  alerts: (after = 0) => req<{ alerts: AlertRow[]; telegram: boolean }>(`/api/alerts?after=${after}`),
   forwardTest: () =>
     req<{
       summary: { closed: number; win_rate?: number; avg_confidence?: number; avg_r?: number }

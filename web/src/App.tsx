@@ -9,6 +9,7 @@ import StrategiesPage from './pages/Strategies'
 import JournalPage from './pages/Journal'
 import SettingsPage from './pages/Settings'
 import AnalyzePage from './pages/Analyze'
+import { AlertsBell } from './components/AlertsBell'
 import PaperPage from './pages/Paper'
 
 const NAV = [
@@ -45,6 +46,7 @@ export default function App() {
             ))}
           </nav>
           <div className="ml-auto flex items-center gap-3 text-xs text-muted">
+            <AlertsBell />
             {s && (
               <>
                 <span className="flex items-center gap-1.5">

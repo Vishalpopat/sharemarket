@@ -224,8 +224,21 @@ def load_stock_chain(day: date) -> pd.DataFrame:
     return read_parquet_retry(p) if p.exists() else pd.DataFrame()
 
 
+_days_cache: dict = {}
+
+
+def _dir_days(folder: Path) -> list[date]:
+    """Dates of the per-day files in a folder, cached until the folder changes."""
+    if not folder.exists():
+        return []
+    key = (str(folder), folder.stat().st_mtime)
+    if key not in _days_cache:
+        _days_cache[key] = sorted(date.fromisoformat(p.stem) for p in folder.glob("????-??-??.parquet"))
+    return _days_cache[key]
+
+
 def stock_chain_days() -> list[date]:
-    return sorted(date.fromisoformat(p.stem) for p in STOCK_CHAINS.glob("????-??-??.parquet")) if STOCK_CHAINS.exists() else []
+    return _dir_days(STOCK_CHAINS)
 
 
 _spot_cache: dict = {}
@@ -313,13 +326,22 @@ def load_chain(day: date) -> pd.DataFrame:
 
 
 def chain_days() -> list[date]:
-    return sorted(date.fromisoformat(p.stem) for p in CHAINS.glob("????-??-??.parquet")) if CHAINS.exists() else []
+    return _dir_days(CHAINS)
+
+
+_summary_cache: dict = {"mtime": None, "df": None, "by_symbol": {}}
+_summary_lock = threading.Lock()
 
 
 def load_summary() -> pd.DataFrame:
+    """The daily summary table, cached in memory and re-read only when the file changes."""
     if not SUMMARY.exists():
         return pd.DataFrame()
-    return read_parquet_retry(SUMMARY)
+    mtime = SUMMARY.stat().st_mtime
+    with _summary_lock:
+        if _summary_cache["mtime"] != mtime:
+            _summary_cache.update(mtime=mtime, df=read_parquet_retry(SUMMARY), by_symbol={})
+        return _summary_cache["df"]
 
 
 def _missing_dates() -> set[str]:
@@ -437,8 +459,18 @@ def _append(frames: list[pd.DataFrame]) -> None:
 
 
 def for_symbol(symbol: str) -> pd.DataFrame:
-    """Daily option-chain summary for one underlying, indexed by date, with derived columns."""
+    """Daily option-chain summary for one underlying, indexed by date, with derived columns (cached)."""
     s = load_summary()
+    key = symbol.upper()
+    cached = _summary_cache["by_symbol"].get(key)
+    if cached is not None:
+        return cached
+    result = _for_symbol_uncached(s, key)
+    _summary_cache["by_symbol"][key] = result
+    return result
+
+
+def _for_symbol_uncached(s: pd.DataFrame, symbol: str) -> pd.DataFrame:
     if s.empty:
         return s
     d = s[s["symbol"] == symbol.upper()].sort_values("date").set_index("date")

@@ -5,6 +5,8 @@ import { AlertTriangle, ArrowDownRight, ArrowDownWideNarrow, ArrowUpNarrowWide, 
 import { api, fmt, type SignalRow, type Status } from '../api'
 import { Badge, Button, Card, ConfidenceMeter, Empty, Stat } from '../components/ui'
 import { PriceChart, type Level } from '../components/PriceChart'
+import { CheckList, CheckSummary, PortfolioBar, StructureInfo } from '../components/Checks'
+import { PicksPanel } from './Picks'
 import { SymbolPicker } from '../components/SymbolPicker'
 import { Link, useNavigate } from 'react-router-dom'
 
@@ -89,6 +91,14 @@ export default function SignalsPage() {
   const [desc, setDesc] = useState(() => readPref('sig.desc') !== '0')
   const [statusF, setStatusF] = useState<'all' | 'triggered' | 'pending'>('all')
   const [sideF, setSideF] = useState<'all' | 'long' | 'short'>('all')
+  const [confF, setConfF] = useState<'all' | 'High' | 'Medium' | 'Low'>('all')
+  const [hideBlocked, setHideBlocked] = useState(() => readPref('sig.hideBlocked') === '1')
+  const [view, setView] = useState<'setups' | 'picks'>(() => (readPref('sig.view') as 'setups' | 'picks') || 'setups')
+  useEffect(() => {
+    writePref('sig.hideBlocked', hideBlocked ? '1' : '0')
+    writePref('sig.view', view)
+  }, [hideBlocked, view])
+  const portfolio = useQuery({ queryKey: ['portfolio'], queryFn: api.portfolio, refetchInterval: 30000 })
   useEffect(() => {
     writePref('sig.sort', sortKey)
     writePref('sig.desc', desc ? '1' : '0')
@@ -100,7 +110,9 @@ export default function SignalsPage() {
       (r) =>
         (filter === 'all' || r.signal.style === filter) &&
         (statusF === 'all' || r.status === statusF) &&
-        (sideF === 'all' || (sideF === 'long' ? r.signal.direction === 1 : r.signal.direction === -1)),
+        (sideF === 'all' || (sideF === 'long' ? r.signal.direction === 1 : r.signal.direction === -1)) &&
+        (confF === 'all' || r.confidence.grade === confF) &&
+        (!hideBlocked || !(r.blocked || (r.risk && !r.risk.allowed))),
     )
     const key = SORTS[sortKey].key
     return [...filtered].sort((a, b) => {
@@ -109,9 +121,15 @@ export default function SignalsPage() {
       const c = typeof x === 'string' ? x.localeCompare(y as string) : (x as number) - (y as number)
       return desc ? -c : c
     })
-  }, [all, filter, statusF, sideF, sortKey, desc])
+  }, [all, filter, statusF, sideF, confF, hideBlocked, sortKey, desc])
   const counts = useMemo(
-    () => ({ triggered: all.filter((r) => r.status === 'triggered').length, pending: all.filter((r) => r.status === 'pending').length }),
+    () => ({
+      triggered: all.filter((r) => r.status === 'triggered').length,
+      pending: all.filter((r) => r.status === 'pending').length,
+      High: all.filter((r) => r.confidence.grade === 'High').length,
+      Medium: all.filter((r) => r.confidence.grade === 'Medium').length,
+      Low: all.filter((r) => r.confidence.grade === 'Low').length,
+    }),
     [all],
   )
 
@@ -125,6 +143,29 @@ export default function SignalsPage() {
         <span className="text-xs text-muted">Chart, live setups and each strategy's record on it; doesn't change your watchlist.</span>
       </Card>
 
+      {portfolio.data && <PortfolioBar p={portfolio.data} />}
+
+      <div className="flex rounded-lg border border-line p-0.5 text-sm w-fit">
+        {(
+          [
+            ['setups', 'Trade setups'],
+            ['picks', 'Monthly picks'],
+          ] as const
+        ).map(([k, l]) => (
+          <button
+            key={k}
+            onClick={() => setView(k)}
+            className={clsx('rounded-md px-3 py-1', view === k ? 'bg-panel-2 text-text' : 'text-muted hover:text-text')}
+          >
+            {l}
+          </button>
+        ))}
+      </div>
+
+      {view === 'picks' ? (
+        <PicksPanel />
+      ) : (
+      <>
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-xl font-semibold">Trade suggestions</h1>
         <div className="flex rounded-lg border border-line p-0.5 text-sm">
@@ -189,6 +230,21 @@ export default function SignalsPage() {
             ['short', 'Bearish (PE)'],
           ]}
         />
+        <Segmented
+          label="Confidence"
+          value={confF}
+          onChange={setConfF}
+          options={[
+            ['all', 'All'],
+            ['High', `High (${counts.High})`],
+            ['Medium', `Medium (${counts.Medium})`],
+            ['Low', `Low (${counts.Low})`],
+          ]}
+        />
+        <label className="flex items-center gap-1.5">
+          <input type="checkbox" checked={hideBlocked} onChange={(e) => setHideBlocked(e.target.checked)} />
+          <span>Hide blocked</span>
+        </label>
       </div>
 
       {q.isLoading && <Empty>Loading…</Empty>}
@@ -200,6 +256,8 @@ export default function SignalsPage() {
           <SignalCard key={r.id} row={r} onClick={() => setSelected(r)} />
         ))}
       </div>
+      </>
+      )}
 
       {selected && <SignalDetail row={selected} onClose={() => setSelected(null)} />}
     </div>
@@ -218,8 +276,9 @@ function SideBadge({ row }: { row: SignalRow }) {
 
 export function SignalCard({ row, onClick }: { row: SignalRow; onClick: () => void }) {
   const { signal: s, option: o, confidence: c } = row
+  const dimmed = row.blocked || (row.risk && !row.risk.allowed)
   return (
-    <Card onClick={onClick} className="space-y-4 p-4">
+    <Card onClick={onClick} className={clsx('space-y-4 p-4', dimmed && 'opacity-60')}>
       <div className="flex items-start justify-between gap-2">
         <div>
           <div className="flex items-center gap-2">
@@ -260,6 +319,7 @@ export function SignalCard({ row, onClick }: { row: SignalRow; onClick: () => vo
         </span>
       </div>
       {row.confluence.length > 0 && <div className="text-xs text-accent">+ also: {row.confluence.map(fmt.label).join(', ')}</div>}
+      <CheckSummary checks={row.checks} risk={row.risk} />
     </Card>
   )
 }
@@ -296,6 +356,12 @@ export function SignalDetail({ row, onClose }: { row: SignalRow; onClose: () => 
             <X size={18} />
           </button>
         </div>
+
+        {(row.checks?.length || row.risk) && (
+          <Card className="mb-4 p-3">
+            <CheckList checks={row.checks} risk={row.risk} />
+          </Card>
+        )}
 
         <PaperTradeForm row={row} />
 
@@ -348,6 +414,7 @@ export function SignalDetail({ row, onClose }: { row: SignalRow; onClose: () => 
               <Stat label="Spot" value={fmt.n(row.spot)} />
               <Stat label="Entry type" value={s.entry_type === 'stop' ? 'on break' : 'market'} />
             </div>
+            <StructureInfo o={o} />
             {o.notes.map((n) => (
               <div key={n} className="flex gap-2 text-xs text-warn">
                 <AlertTriangle size={14} className="shrink-0" /> {n}
@@ -410,7 +477,7 @@ function EmptyState({ status, scanning, filtered }: { status?: Status; scanning:
   )
 }
 
-function PaperTradeForm({ row }: { row: SignalRow }) {
+export function PaperTradeForm({ row }: { row: SignalRow }) {
   const qc = useQueryClient()
   const track = useMutation({
     mutationFn: () => api.track(row),

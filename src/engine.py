@@ -18,6 +18,8 @@ from .brokers.base import IST, BrokerClient, NotSupported
 from .marketdata import universe
 from .marketdata.store import CandleStore, drop_incomplete_bar, now_ist
 from . import features as feat_mod
+from . import gates
+from .options import structure
 from .options.mapper import map_signal
 from .scoring.model import ConfidenceModel
 from .strategies import ALL, Signal, Strategy, add_regime
@@ -26,7 +28,8 @@ log = logging.getLogger(__name__)
 DATA = Path(__file__).resolve().parents[1] / "data"
 BT_DIR = DATA / "backtests"
 MODEL_DIR = DATA / "models"
-BT_VERSION = 2  # bump when trade records change shape (v2: entry features + style)
+BT_VERSION = 3  # bump when trade records change shape or coverage (v3: full daily history, proven setups)
+BACKTEST_DAILY_DAYS = 365 * 20
 SETTINGS_FILE = DATA / "settings.json"
 JOURNAL_DB = DATA / "journal.db"
 
@@ -44,6 +47,16 @@ DEFAULT_SETTINGS = {
     "excluded_symbols": [],
     "conf_high": 0.80,                 # confidence at or above this = High
     "conf_medium": 0.60,               # at or above this (and below High) = Medium; below = Low
+    "max_vix_for_buying": None,        # e.g. 22: flag option buying when India VIX is above this
+    # portfolio risk limits (see src/risk.py)
+    "max_open_positions": 5,
+    "max_total_risk_pct": 0.05,
+    "max_per_sector": 2,
+    "max_new_per_day": 3,
+    "daily_loss_limit_pct": 0.03,
+    # alerts (see src/alerts.py)
+    "alerts_enabled": True,
+    "alert_min_confidence": 0.60,
 }
 LEGACY_KEYS = {"watchlist"}
 
@@ -143,8 +156,8 @@ class Engine:
         return BT_DIR / self.broker.name
 
     # ---------------- data
-    def candles(self, symbol: str, interval: str, refresh: bool = True) -> pd.DataFrame:
-        return self.store.get(symbol, interval, refresh=refresh)
+    def candles(self, symbol: str, interval: str, refresh: bool = True, days: Optional[int] = None) -> pd.DataFrame:
+        return self.store.get(symbol, interval, days=days, refresh=refresh)
 
     def vix(self, refresh: bool = True) -> pd.Series:
         if self._vix is None or refresh:
@@ -168,7 +181,10 @@ class Engine:
 
         def one(sym: str) -> dict[str, list[Trade]]:
             try:
-                frames = {iv: drop_incomplete_bar(self.candles(sym, iv, refresh=refresh_data), iv) for iv in ("1d", "5m")}
+                # Backtests use all daily history on disk (more trades behind each confidence figure);
+                # live scans keep the recent window for speed.
+                frames = {"1d": drop_incomplete_bar(self.candles(sym, "1d", refresh=refresh_data, days=BACKTEST_DAILY_DAYS), "1d"),
+                          "5m": drop_incomplete_bar(self.candles(sym, "5m", refresh=refresh_data), "5m")}
                 return backtest.run_all(strategies, frames, sym, universe.get(sym).kind, vix)
             except Exception as e:
                 log.warning("backtest %s failed: %s", sym, e)
@@ -340,13 +356,25 @@ class Engine:
                         opt = map_signal(sig, spot, daily["close"], vix_now, now.to_pydatetime(),
                                          settings["capital"], settings["risk_pct"], chain=chain,
                                          allow_0dte=settings["allow_0dte"]).to_dict()
+                        try:
+                            opt = structure.enhance(opt, sig, now.to_pydatetime())
+                        except Exception as e:  # structure/liquidity are advisory; never drop the suggestion
+                            log.info("structure check for %s failed: %s", sym, e)
                     else:
                         opt = None  # no F&O on this stock: only the underlying levels apply
+                    checks = [g for g in (gates.regime_gate(strat.name, sig.regime, trades_by_strat.get(strat.name, [])),
+                                          gates.vix_gate(vix_now, settings.get("max_vix_for_buying"))) if g]
+                    try:
+                        checks += gates.event_gates(sym, now.date(), sig.max_hold_bars if sig.style == "positional" else 1,
+                                                    opt["expiry"] if opt else None)
+                    except Exception as e:
+                        log.info("event check for %s failed: %s", sym, e)
                     out.append({
                         "id": f"{sig.strategy}|{sym}|{sig.bar_time.isoformat()}|{sig.direction}",
                         "status": status, "spot": spot, "generated_at": now.isoformat(),
                         "signal": sig.to_dict(), "strategy_description": strat.description,
-                        "confidence": conf, "option": opt,
+                        "confidence": conf, "option": opt, "checks": checks,
+                        "blocked": any(c["level"] == "block" for c in checks),
                         "rank_score": round(conf["probability"] * max(conf["expectancy_r"], 0.0), 4),
                     })
         return out
@@ -365,7 +393,7 @@ class Engine:
                     if x["signal"]["symbol"] == r["signal"]["symbol"] and x["signal"]["direction"] == r["signal"]["direction"]
                     and x["signal"]["style"] == r["signal"]["style"]}
             r["confluence"] = sorted(same - {r["signal"]["strategy"]})
-        results.sort(key=lambda r: (r["rank_score"], r["confidence"]["probability"]), reverse=True)
+        results.sort(key=lambda r: (not r.get("blocked"), r["rank_score"], r["confidence"]["probability"]), reverse=True)
         return results
 
     def scan(self, symbols: Optional[list[str]] = None, styles: tuple[str, ...] = ("intraday", "positional")) -> list[dict]:

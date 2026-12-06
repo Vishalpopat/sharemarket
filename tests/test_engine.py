@@ -463,3 +463,36 @@ def test_pick_contract_otm_and_atm(monkeypatch):
     monkeypatch.setattr(R, "_chain", lambda d, index: chain)
     assert R.pick_contract("ABC", date(2020, 1, 10), 1, False, 30, 65, True, -0.05)["strike"] == 105.0  # OTM
     assert R.pick_contract("ABC", date(2020, 1, 10), 1, False, 30, 65, True, 0.0)["strike"] == 100.0   # ATM
+
+
+# ---------------------------------------------------------------- portfolio risk limits
+
+def test_risk_limits_sector_cap_and_slots(monkeypatch):
+    from src import risk
+    monkeypatch.setattr(risk, "sector_of", lambda s: {"HDFCBANK": "Fin", "ICICIBANK": "Fin", "SBIN": "Fin", "TCS": "IT"}.get(s, "Other"))
+    sug = [{"signal": {"symbol": s}, "option": {"max_loss": 1000}} for s in ["HDFCBANK", "ICICIBANK", "SBIN", "TCS"]]
+    state = {"open_positions": 0, "open_risk": 0.0, "new_today": 0, "pnl_today_pct": 0.0, "sectors": {}, "open_symbols": []}
+    out = risk.apply_limits(sug, state, 200000, {"max_per_sector": 2, "max_open_positions": 5})
+    assert [s["risk"]["allowed"] for s in out] == [True, True, False, True]   # 3rd bank blocked by sector cap
+    assert "sector limit" in out[2]["risk"]["reasons"][0]
+
+
+def test_risk_limits_daily_loss_blocks_everything():
+    from src import risk
+    sug = [{"signal": {"symbol": "NIFTY"}, "option": {"max_loss": 500}}]
+    state = {"open_positions": 0, "open_risk": 0.0, "new_today": 0, "pnl_today_pct": -0.04, "sectors": {}, "open_symbols": []}
+    assert risk.apply_limits(sug, state, 200000, {})[0]["risk"]["allowed"] is False
+
+
+def test_alerts_are_deduplicated_and_respect_filters(tmp_path, monkeypatch):
+    from src import alerts
+    monkeypatch.setattr(alerts, "DB", tmp_path / "a.db")
+    monkeypatch.setattr(alerts, "_send_telegram", lambda text: False)
+    row = {"id": "x|NIFTY|t|1", "confidence": {"probability": 0.7}, "blocked": False,
+           "signal": {"symbol": "NIFTY", "strategy": "turn_of_month", "direction": 1, "entry": 1.0, "stop": 0.9, "target1": 1.1},
+           "option": {"strike": 25000, "option_type": "CE", "expiry": "2026-12-29", "premium_entry": 100}}
+    low = dict(row, id="y", confidence={"probability": 0.4})
+    blocked = dict(row, id="z", blocked=True)
+    assert alerts.check_suggestions([row, low, blocked], {"alert_min_confidence": 0.6}) == 1
+    assert alerts.check_suggestions([row], {"alert_min_confidence": 0.6}) == 0   # same alert never repeats
+    assert len(alerts.recent()) == 1

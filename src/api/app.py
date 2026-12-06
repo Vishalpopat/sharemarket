@@ -20,7 +20,9 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from .. import backtest, indicators as ind, paper
+from .. import alerts, backtest, gates, indicators as ind, paper, picks as picks_mod, risk as risk_mod
+from ..options import structure
+from ..options.mapper import map_signal
 import os
 
 from ..brokers import SOURCES, get_broker, load_env
@@ -73,6 +75,14 @@ def do_scan() -> None:
         _state["error"] = None
         for table in Journal.TABLES:
             Journal(table=table).update_outcomes(engine)
+        settings = load_settings()
+        marked = _marked(paper.PaperBook().rows())
+        alerts.check_suggestions(_with_risk(_state["signals"], marked, settings), settings)
+        alerts.check_paper(marked, settings)
+        try:
+            refresh_picks()
+        except Exception:
+            log.exception("monthly picks refresh failed")
     except Exception as e:
         log.exception("scan failed")
         _state["error"] = str(e)
@@ -81,16 +91,46 @@ def do_scan() -> None:
         _lock.release()
 
 
+_bt_proc: dict = {"p": None}
+
+
+def backtests_running() -> bool:
+    p = _bt_proc["p"]
+    if p is None:
+        return False
+    if p.poll() is None:
+        return True
+    _bt_proc["p"] = None
+    engine._models = {}  # pick up freshly trained confidence models
+    return False
+
+
+def backtests_stale(max_age_hours: float = 20) -> bool:
+    for strat in ALL.values():
+        _, at = engine.cached_trades(strat)
+        if at is None or (now_ist() - pd.Timestamp(at)).total_seconds() > max_age_hours * 3600:
+            return True
+    return False
+
+
+def start_backtests(force: bool = False) -> bool:
+    """Run backtests in a separate process (heavy CPU would otherwise starve the API's threads)."""
+    if backtests_running():
+        return False
+    if not force and not backtests_stale():
+        return False
+    if engine.broker.name != "yahoo" and not getattr(engine.broker, "logged_in", False):
+        # The child process would need its own broker login; never trigger extra logins automatically.
+        _state["error"] = "Backtests need a logged-in broker session; log in first."
+        return False
+    from .. import jobs
+    _bt_proc["p"] = jobs.spawn("backtest", engine.broker.name)
+    log.info("backtests started in process %s", _bt_proc["p"].pid)
+    return True
+
+
 def do_backtests(names: Optional[list[str]] = None, symbols: Optional[list[str]] = None) -> None:
-    _state["backtesting"] = True
-    try:
-        symbols = symbols or load_settings()["watchlist"]
-        for n in names or list(ALL):
-            engine.backtest(ALL[n], symbols)
-    except Exception:
-        log.exception("backtest failed")
-    finally:
-        _state["backtesting"] = False
+    start_backtests(force=True)
 
 
 def _market_open() -> bool:
@@ -100,8 +140,8 @@ def _market_open() -> bool:
 
 def _startup_backtests():
     try:
-        engine.ensure_backtests(load_settings()["watchlist"])
-    except Exception as e:  # e.g. broker login unavailable: keep serving, surface it in status
+        start_backtests()
+    except Exception as e:  # keep serving, surface it in status
         log.warning("startup backtests skipped: %s", e)
         _state["error"] = f"Backtests skipped: {e}"
 
@@ -149,7 +189,7 @@ def status():
     return {"broker": engine.broker.name, "broker_label": SOURCES.get(engine.broker.name, engine.broker.name),
             "source_error": _state["source_error"], "broker_logged_in": getattr(engine.broker, "logged_in", True),
             "scanned_at": _state["scanned_at"], "scanning": _state["scanning"],
-            "backtesting": _state["backtesting"], "error": _state["error"], "market_open": _market_open(),
+            "backtesting": backtests_running(), "error": _state["error"], "market_open": _market_open(),
             "now": now_ist().isoformat()}
 
 
@@ -173,12 +213,124 @@ def broker_login(req: BrokerLogin, bg: BackgroundTasks):
     return {"ok": True}
 
 
+def _with_risk(rows: list[dict], marked: list[dict], settings: dict) -> list[dict]:
+    state = risk_mod.portfolio_state(marked, settings["capital"])
+    return risk_mod.apply_limits([dict(r) for r in rows], state, settings["capital"], settings)
+
+
 @app.get("/api/signals")
 def signals(style: Optional[str] = None):
     rows = _state["signals"]
     if style:
         rows = [r for r in rows if r["signal"]["style"] == style]
-    return {"scanned_at": _state["scanned_at"], "signals": rows}
+    settings = load_settings()
+    try:
+        rows = _with_risk(rows, _marked(paper.PaperBook().rows()), settings)
+    except Exception:
+        log.exception("risk annotation failed")
+    return _clean({"scanned_at": _state["scanned_at"], "signals": rows})
+
+
+@app.get("/api/portfolio")
+def portfolio():
+    settings = load_settings()
+    marked = _marked(paper.PaperBook().rows())
+    state = risk_mod.portfolio_state(marked, settings["capital"])
+    limits = {k: settings.get(k, v) for k, v in risk_mod.DEFAULT_LIMITS.items()}
+    return _clean({"state": state, "limits": limits, "capital": settings["capital"]})
+
+
+# ------------------------------------------------------------------ monthly picks
+
+_picks_cache: dict = {"key": None, "data": None}
+
+
+def refresh_picks(force: bool = False) -> dict:
+    """Rank the F&O universe and build each pick's option suggestion. Runs after scans (in the background),
+    so opening the page only reads the cache."""
+    from ..marketdata.categories import fno_stocks
+    key = (now_ist().date().isoformat(), engine.broker.name)
+    if force or _picks_cache["key"] != key or _picks_cache.get("built") is None:
+        base = picks_mod.compute(sorted(fno_stocks()), "yahoo" if engine.broker.name == "yahoo" else engine.broker.name)
+        _picks_cache.update(key=key, data=base, built=_build_picks(base))
+    return _picks_cache["built"]
+
+
+@app.get("/api/picks")
+def picks_endpoint():
+    data = dict(refresh_picks())
+    settings = load_settings()
+    try:
+        data["picks"] = _with_risk(data["picks"], _marked(paper.PaperBook().rows()), settings)
+    except Exception:
+        log.exception("risk annotation for picks failed")
+    return _clean(data)
+
+
+def _build_picks(base: dict) -> dict:
+    settings = load_settings()
+    data = dict(base)
+    # option suggestion + risk check for each pick (positional, ~20 sessions, stop 1.5 ATR, targets 2R / 3R)
+    from ..strategies.base import Signal
+    now = now_ist()
+    vix_series = engine._vix if engine._vix is not None else engine.vix(refresh=False)
+    vix_now = float(vix_series.iloc[-1]) if len(vix_series) else None
+    rows = []
+    for p in data.get("picks", []):
+        try:
+            df = engine.candles(p["symbol"], "1d", refresh=False)
+            spot, atr = p["spot"], p["atr"]
+            sig = Signal(strategy="+".join(p["setups"]), symbol=p["symbol"], style="positional", interval="1d",
+                         direction=1, bar_time=df.index[-1], bar_index=len(df) - 1, entry=spot, stop=spot - 1.5 * atr,
+                         entry_type="market", t1_r=2.0, t2_r=3.0, valid_bars=1, max_hold_bars=data["hold_sessions"])
+            opt = map_signal(sig, spot, df["close"], vix_now, now.to_pydatetime(), settings["capital"], settings["risk_pct"])
+            opt = structure.enhance(opt.to_dict(), sig, now.to_pydatetime())
+            checks = gates.event_gates(p["symbol"], now.date(), data["hold_sessions"], opt["expiry"])
+            rows.append({**p, "id": f"pick|{p['symbol']}|{data['as_of']}", "signal": sig.to_dict(), "option": opt,
+                         "checks": checks, "blocked": False,
+                         "confidence": {"probability": max((p["research"][k] or {}).get("win_rate", 0) for k in p["setups"]),
+                                        "source": "research backtest (2016-2026, underlying)"}})
+        except Exception as e:
+            log.info("pick %s skipped: %s", p.get("symbol"), e)
+    data["picks"] = rows
+    return data
+
+
+# ------------------------------------------------------------------ events + alerts
+
+@app.get("/api/events")
+def events_list():
+    from ..marketdata import events as ev
+    today = now_ist().date().isoformat()
+    return {"events": [e for e in ev.all_events() if e["date"] >= today]}
+
+
+class EventIn(BaseModel):
+    date: str
+    label: str
+    symbol: Optional[str] = None
+    kind: str = "macro"
+
+
+@app.post("/api/events")
+def events_add(e: EventIn):
+    from ..marketdata import events as ev
+    try:
+        return ev.add_user_event(e.date, e.label, e.symbol, e.kind)
+    except ValueError as err:
+        raise HTTPException(400, str(err))
+
+
+@app.delete("/api/events/{event_id}")
+def events_remove(event_id: str):
+    from ..marketdata import events as ev
+    ev.remove_user_event(event_id)
+    return {"ok": True}
+
+
+@app.get("/api/alerts")
+def alerts_list(after: int = 0):
+    return {"alerts": alerts.recent(after), "telegram": alerts.telegram_enabled()}
 
 
 @app.post("/api/signals/scan")
@@ -380,7 +532,7 @@ class BacktestRequest(BaseModel):
 
 @app.post("/api/backtests/run")
 def run_backtests(req: BacktestRequest, bg: BackgroundTasks):
-    if _state["backtesting"]:
+    if backtests_running():
         return {"started": False, "reason": "already running"}
     bad = [n for n in (req.strategies or []) if n not in ALL]
     if bad:
@@ -451,7 +603,7 @@ def put_settings(body: dict, bg: BackgroundTasks):
 
 def _refresh_after_settings():
     try:
-        engine.ensure_backtests(load_settings()["watchlist"])
+        start_backtests()
     except Exception:
         log.exception("backtests after settings change failed")
     do_scan()

@@ -31,6 +31,11 @@ export default function SettingsPage() {
         capital: s.capital, risk_pct: s.risk_pct, allow_0dte: s.allow_0dte, min_confidence: s.min_confidence,
         data_source: s.data_source, indices: s.indices, categories: s.categories, category_mode: s.category_mode,
         fno_only: s.fno_only, extra_symbols: s.extra_symbols, excluded_symbols: s.excluded_symbols,
+        conf_high: s.conf_high, conf_medium: s.conf_medium, max_vix_for_buying: s.max_vix_for_buying ?? null,
+        max_open_positions: s.max_open_positions, max_total_risk_pct: s.max_total_risk_pct,
+        max_per_sector: s.max_per_sector, max_new_per_day: s.max_new_per_day,
+        daily_loss_limit_pct: s.daily_loss_limit_pct, alerts_enabled: s.alerts_enabled,
+        alert_min_confidence: s.alert_min_confidence,
       }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['settings'] })
@@ -204,6 +209,62 @@ export default function SettingsPage() {
         </Field>
       </Card>
 
+      {/* ---------------- confidence tiers, portfolio limits, alerts */}
+      <Card className="grid gap-4 p-4 sm:grid-cols-3">
+        <div className="sm:col-span-3">
+          <SectionTitle title="Confidence tiers" hint="Used by the High / Medium / Low filter on the Signals page" />
+        </div>
+        <Field label="High confidence at or above (%)">
+          <PctInput value={draft.conf_high ?? 0.8} onChange={(v) => set({ conf_high: v })} />
+        </Field>
+        <Field label="Medium confidence at or above (%)">
+          <PctInput value={draft.conf_medium ?? 0.6} onChange={(v) => set({ conf_medium: v })} />
+        </Field>
+        <div className="self-end text-xs text-muted">Below Medium = Low.</div>
+
+        <div className="sm:col-span-3">
+          <SectionTitle title="Portfolio risk limits" hint="Suggestions that would break these are marked blocked (based on your open paper trades)" />
+        </div>
+        <Field label="Max open positions">
+          <NumInput value={draft.max_open_positions ?? 5} onChange={(v) => set({ max_open_positions: v })} />
+        </Field>
+        <Field label="Max total open risk (% of capital)">
+          <PctInput value={draft.max_total_risk_pct ?? 0.05} onChange={(v) => set({ max_total_risk_pct: v })} />
+        </Field>
+        <Field label="Max positions per sector">
+          <NumInput value={draft.max_per_sector ?? 2} onChange={(v) => set({ max_per_sector: v })} />
+        </Field>
+        <Field label="Max new trades per day">
+          <NumInput value={draft.max_new_per_day ?? 3} onChange={(v) => set({ max_new_per_day: v })} />
+        </Field>
+        <Field label="Daily loss limit (% of capital)">
+          <PctInput value={draft.daily_loss_limit_pct ?? 0.03} onChange={(v) => set({ daily_loss_limit_pct: v })} />
+        </Field>
+        <Field label="Skip option buying when India VIX above (blank = off)">
+          <input
+            type="number"
+            value={draft.max_vix_for_buying ?? ''}
+            onChange={(e) => set({ max_vix_for_buying: e.target.value === '' ? null : Number(e.target.value) })}
+            className={inputCls}
+          />
+        </Field>
+
+        <div className="sm:col-span-3">
+          <SectionTitle title="Alerts" hint="Shown in the bell at the top; also sent to Telegram if TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID are in .env" />
+        </div>
+        <Field label="Alerts">
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={draft.alerts_enabled ?? true} onChange={(e) => set({ alerts_enabled: e.target.checked })} />
+            {draft.alerts_enabled ?? true ? 'On' : 'Off'}
+          </label>
+        </Field>
+        <Field label="Alert on new setups at or above confidence (%)">
+          <PctInput value={draft.alert_min_confidence ?? 0.6} onChange={(v) => set({ alert_min_confidence: v })} />
+        </Field>
+      </Card>
+
+      <EventsCard />
+
       <div className="flex items-center gap-3">
         <Button onClick={() => save.mutate(draft)} disabled={save.isPending}>
           {save.isPending ? 'Saving…' : 'Save settings'}
@@ -247,5 +308,92 @@ function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; chi
     >
       {children}
     </button>
+  )
+}
+
+
+function NumInput({ value, onChange }: { value: number; onChange: (v: number) => void }) {
+  return <input type="number" value={value} onChange={(e) => onChange(Number(e.target.value))} className={inputCls} />
+}
+
+function PctInput({ value, onChange }: { value: number; onChange: (v: number) => void }) {
+  return (
+    <input
+      type="number"
+      step="0.5"
+      value={+(value * 100).toFixed(2)}
+      onChange={(e) => onChange(Number(e.target.value) / 100)}
+      className={inputCls}
+    />
+  )
+}
+
+function EventsCard() {
+  const qc = useQueryClient()
+  const q = useQuery({ queryKey: ['events'], queryFn: api.events })
+  const [date, setDate] = useState('')
+  const [label, setLabel] = useState('')
+  const [symbol, setSymbol] = useState('')
+  const add = useMutation({
+    mutationFn: () => api.addEvent({ date, label, symbol: symbol || undefined }),
+    onSuccess: () => {
+      setLabel('')
+      setSymbol('')
+      qc.invalidateQueries({ queryKey: ['events'] })
+    },
+  })
+  const remove = useMutation({
+    mutationFn: (id: string) => api.removeEvent(id),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['events'] }),
+  })
+  const events = q.data?.events ?? []
+  return (
+    <Card className="space-y-3 p-4">
+      <SectionTitle
+        title="Event calendar"
+        hint="Results dates and holidays come from NSE automatically. Add your own (RBI policy, Budget, election results): suggestions holding through them get a warning."
+      />
+      <div className="flex flex-wrap items-end gap-2">
+        <Field label="Date">
+          <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={inputCls} />
+        </Field>
+        <Field label="Event">
+          <input value={label} onChange={(e) => setLabel(e.target.value)} placeholder="e.g. RBI policy decision" className={inputCls} />
+        </Field>
+        <Field label="Symbol (blank = whole market)">
+          <input value={symbol} onChange={(e) => setSymbol(e.target.value.toUpperCase())} className={inputCls} />
+        </Field>
+        <Button onClick={() => add.mutate()} disabled={!date || !label || add.isPending}>
+          Add event
+        </Button>
+      </div>
+      {add.isError && <div className="text-xs text-down">{(add.error as Error).message}</div>}
+      <div className="max-h-64 overflow-y-auto rounded-lg border border-line">
+        <table className="w-full text-xs">
+          <tbody>
+            {events.map((e, i) => (
+              <tr key={(e.id ?? '') + e.date + e.label + i} className="border-b border-line/50">
+                <td className="num px-2 py-1 text-muted">{e.date}</td>
+                <td className="px-2 py-1">{e.symbol || 'Market'}</td>
+                <td className="px-2 py-1">{e.label}</td>
+                <td className="px-2 py-1 text-muted">{e.source}</td>
+                <td className="px-2 py-1">
+                  {e.source === 'you' && e.id && (
+                    <button onClick={() => remove.mutate(e.id!)} className="text-muted hover:text-down">
+                      remove
+                    </button>
+                  )}
+                </td>
+              </tr>
+            ))}
+            {events.length === 0 && (
+              <tr>
+                <td className="px-2 py-3 text-muted">No upcoming events.</td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+    </Card>
   )
 }
