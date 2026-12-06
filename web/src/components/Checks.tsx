@@ -33,7 +33,7 @@ export function CheckSummary({ checks = [], risk }: { checks?: Check[]; risk?: R
       </div>
     )
   }
-  const info = checks.find((c) => c.level === 'info' && c.type === 'regime')
+  const info = checks.find((c) => c.level === 'info' && c.type === 'replay') ?? checks.find((c) => c.level === 'info' && c.type === 'regime')
   return info ? (
     <div className="flex items-start gap-1.5 rounded-md bg-up/10 px-2 py-1 text-[11px] text-up">
       <CheckCircle2 size={13} className="mt-px shrink-0" /> {info.message}

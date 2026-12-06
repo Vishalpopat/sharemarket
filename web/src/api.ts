@@ -58,7 +58,7 @@ export interface OptionTrade {
 }
 
 export interface Check {
-  type: 'regime' | 'vix' | 'event'
+  type: 'regime' | 'vix' | 'event' | 'replay'
   level: 'block' | 'warn' | 'info'
   message: string
 }

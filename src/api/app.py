@@ -23,6 +23,7 @@ from pydantic import BaseModel
 from .. import alerts, backtest, gates, indicators as ind, paper, picks as picks_mod, risk as risk_mod
 from ..options import structure
 from ..options.mapper import map_signal
+from ..research import verdicts
 import os
 
 from ..brokers import SOURCES, get_broker, load_env
@@ -286,6 +287,10 @@ def _build_picks(base: dict) -> dict:
             opt = map_signal(sig, spot, df["close"], vix_now, now.to_pydatetime(), settings["capital"], settings["risk_pct"])
             opt = structure.enhance(opt.to_dict(), sig, now.to_pydatetime())
             checks = gates.event_gates(p["symbol"], now.date(), data["hold_sessions"], opt["expiry"])
+            for k, label in reversed(list(zip(p["setups"], p["setup_labels"]))):
+                v = verdicts.verdict(k, p["symbol"], False)
+                if v:
+                    checks.insert(0, {**v, "message": f"{label}: {v['message']}"})
             rows.append({**p, "id": f"pick|{p['symbol']}|{data['as_of']}", "signal": sig.to_dict(), "option": opt,
                          "checks": checks, "blocked": False,
                          "confidence": {"probability": max((p["research"][k] or {}).get("win_rate", 0) for k in p["setups"]),

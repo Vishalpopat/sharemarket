@@ -1,0 +1,2443 @@
+{
+ "data_days": 3925,
+ "from": "2011-01-03",
+ "to": "2026-12-04",
+ "results": [
+  {
+   "name": "Momentum 12-1, top decile -> CE (monthly, 20 sessions) [ITM]",
+   "strike_choice": "ITM",
+   "trades": 585,
+   "independent_dates": 122,
+   "option_win_rate": 0.3744,
+   "option_mean_r": -0.074,
+   "option_median_r": -0.3407,
+   "mean_r_90ci": [
+    -0.178,
+    0.0105
+   ],
+   "worst_trade_r": -1.0,
+   "underlying_win_rate": 0.4991,
+   "underlying_mean_ret_pct": 0.995,
+   "break_even_cost_per_side": -0.0172,
+   "by_year": {
+    "2011": {
+     "n": 10,
+     "win": 0.5,
+     "mean_r": 0.053
+    },
+    "2012": {
+     "n": 2,
+     "win": 0.5,
+     "mean_r": 0.091
+    },
+    "2013": {
+     "n": 16,
+     "win": 0.438,
+     "mean_r": -0.031
+    },
+    "2014": {
+     "n": 8,
+     "win": 0.25,
+     "mean_r": -0.493
+    },
+    "2015": {
+     "n": 7,
+     "win": 0.286,
+     "mean_r": -0.37
+    },
+    "2016": {
+     "n": 13,
+     "win": 0.769,
+     "mean_r": 0.567
+    },
+    "2017": {
+     "n": 21,
+     "win": 0.286,
+     "mean_r": -0.306
+    },
+    "2018": {
+     "n": 11,
+     "win": 0.182,
+     "mean_r": -0.492
+    },
+    "2019": {
+     "n": 33,
+     "win": 0.333,
+     "mean_r": -0.174
+    },
+    "2020": {
+     "n": 20,
+     "win": 0.6,
+     "mean_r": 0.22
+    },
+    "2021": {
+     "n": 41,
+     "win": 0.244,
+     "mean_r": -0.244
+    },
+    "2022": {
+     "n": 51,
+     "win": 0.373,
+     "mean_r": -0.195
+    },
+    "2023": {
+     "n": 74,
+     "win": 0.486,
+     "mean_r": 0.289
+    },
+    "2024": {
+     "n": 79,
+     "win": 0.342,
+     "mean_r": -0.111
+    },
+    "2025": {
+     "n": 91,
+     "win": 0.363,
+     "mean_r": -0.173
+    },
+    "2026": {
+     "n": 108,
+     "win": 0.333,
+     "mean_r": -0.075
+    }
+   },
+   "by_regime": {
+    "2011-2024 (weekly era)": {
+     "n": 381,
+     "win": 0.391,
+     "mean_r": -0.045
+    },
+    "Nov 2024 - Aug 2025 (one weekly index)": {
+     "n": 56,
+     "win": 0.286,
+     "mean_r": -0.276
+    },
+    "Sep 2025 + (Tuesday expiries)": {
+     "n": 148,
+     "win": 0.365,
+     "mean_r": -0.073
+    }
+   }
+  },
+  {
+   "name": "Momentum 12-1, top decile -> CE (monthly, 20 sessions) [ATM]",
+   "strike_choice": "ATM",
+   "trades": 1016,
+   "independent_dates": 171,
+   "option_win_rate": 0.3337,
+   "option_mean_r": -0.0584,
+   "option_median_r": -0.438,
+   "mean_r_90ci": [
+    -0.1357,
+    0.0863
+   ],
+   "worst_trade_r": -1.0,
+   "underlying_win_rate": 0.5295,
+   "underlying_mean_ret_pct": 1.47,
+   "break_even_cost_per_side": -0.0091,
+   "by_year": {
+    "2011": {
+     "n": 21,
+     "win": 0.286,
+     "mean_r": -0.204
+    },
+    "2012": {
+     "n": 11,
+     "win": 0.455,
+     "mean_r": 0.143
+    },
+    "2013": {
+     "n": 29,
+     "win": 0.448,
+     "mean_r": 0.207
+    },
+    "2014": {
+     "n": 18,
+     "win": 0.278,
+     "mean_r": -0.424
+    },
+    "2015": {
+     "n": 22,
+     "win": 0.273,
+     "mean_r": -0.137
+    },
+    "2016": {
+     "n": 26,
+     "win": 0.462,
+     "mean_r": 0.057
+    },
+    "2017": {
+     "n": 44,
+     "win": 0.295,
+     "mean_r": -0.132
+    },
+    "2018": {
+     "n": 32,
+     "win": 0.25,
+     "mean_r": -0.208
+    },
+    "2019": {
+     "n": 44,
+     "win": 0.341,
+     "mean_r": -0.174
+    },
+    "2020": {
+     "n": 31,
+     "win": 0.355,
+     "mean_r": -0.058
+    },
+    "2021": {
+     "n": 76,
+     "win": 0.237,
+     "mean_r": -0.208
+    },
+    "2022": {
+     "n": 100,
+     "win": 0.34,
+     "mean_r": -0.168
+    },
+    "2023": {
+     "n": 119,
+     "win": 0.42,
+     "mean_r": 0.281
+    },
+    "2024": {
+     "n": 120,
+     "win": 0.35,
+     "mean_r": -0.05
+    },
+    "2025": {
+     "n": 145,
+     "win": 0.345,
+     "mean_r": -0.042
+    },
+    "2026": {
+     "n": 178,
+     "win": 0.287,
+     "mean_r": -0.114
+    }
+   },
+   "by_regime": {
+    "2011-2024 (weekly era)": {
+     "n": 682,
+     "win": 0.345,
+     "mean_r": -0.042
+    },
+    "Nov 2024 - Aug 2025 (one weekly index)": {
+     "n": 98,
+     "win": 0.306,
+     "mean_r": -0.07
+    },
+    "Sep 2025 + (Tuesday expiries)": {
+     "n": 236,
+     "win": 0.314,
+     "mean_r": -0.101
+    }
+   }
+  },
+  {
+   "name": "Momentum 12-1, top decile -> CE (monthly, 20 sessions) [OTM]",
+   "strike_choice": "OTM",
+   "trades": 946,
+   "independent_dates": 170,
+   "option_win_rate": 0.3066,
+   "option_mean_r": -0.0606,
+   "option_median_r": -0.5575,
+   "mean_r_90ci": [
+    -0.1354,
+    0.113
+   ],
+   "worst_trade_r": -1.0,
+   "underlying_win_rate": 0.5317,
+   "underlying_mean_ret_pct": 1.519,
+   "break_even_cost_per_side": -0.0102,
+   "by_year": {
+    "2011": {
+     "n": 21,
+     "win": 0.238,
+     "mean_r": -0.281
+    },
+    "2012": {
+     "n": 9,
+     "win": 0.444,
+     "mean_r": 0.232
+    },
+    "2013": {
+     "n": 27,
+     "win": 0.37,
+     "mean_r": 0.122
+    },
+    "2014": {
+     "n": 17,
+     "win": 0.235,
+     "mean_r": -0.492
+    },
+    "2015": {
+     "n": 22,
+     "win": 0.227,
+     "mean_r": -0.22
+    },
+    "2016": {
+     "n": 23,
+     "win": 0.391,
+     "mean_r": -0.012
+    },
+    "2017": {
+     "n": 40,
+     "win": 0.3,
+     "mean_r": -0.15
+    },
+    "2018": {
+     "n": 28,
+     "win": 0.25,
+     "mean_r": -0.202
+    },
+    "2019": {
+     "n": 40,
+     "win": 0.275,
+     "mean_r": -0.288
+    },
+    "2020": {
+     "n": 31,
+     "win": 0.355,
+     "mean_r": -0.102
+    },
+    "2021": {
+     "n": 67,
+     "win": 0.254,
+     "mean_r": -0.208
+    },
+    "2022": {
+     "n": 93,
+     "win": 0.333,
+     "mean_r": -0.149
+    },
+    "2023": {
+     "n": 113,
+     "win": 0.354,
+     "mean_r": 0.354
+    },
+    "2024": {
+     "n": 113,
+     "win": 0.336,
+     "mean_r": -0.056
+    },
+    "2025": {
+     "n": 133,
+     "win": 0.316,
+     "mean_r": 0.006
+    },
+    "2026": {
+     "n": 169,
+     "win": 0.26,
+     "mean_r": -0.141
+    }
+   },
+   "by_regime": {
+    "2011-2024 (weekly era)": {
+     "n": 633,
+     "win": 0.318,
+     "mean_r": -0.047
+    },
+    "Nov 2024 - Aug 2025 (one weekly index)": {
+     "n": 93,
+     "win": 0.29,
+     "mean_r": -0.029
+    },
+    "Sep 2025 + (Tuesday expiries)": {
+     "n": 220,
+     "win": 0.282,
+     "mean_r": -0.114
+    }
+   }
+  },
+  {
+   "name": "Near 52-week high, top decile -> CE (monthly, 20 sessions) [ITM]",
+   "strike_choice": "ITM",
+   "trades": 633,
+   "independent_dates": 145,
+   "option_win_rate": 0.376,
+   "option_mean_r": -0.0814,
+   "option_median_r": -0.2469,
+   "mean_r_90ci": [
+    -0.1526,
+    -0.0098
+   ],
+   "worst_trade_r": -1.0,
+   "underlying_win_rate": 0.5308,
+   "underlying_mean_ret_pct": 0.776,
+   "break_even_cost_per_side": -0.021,
+   "by_year": {
+    "2011": {
+     "n": 11,
+     "win": 0.273,
+     "mean_r": -0.071
+    },
+    "2012": {
+     "n": 10,
+     "win": 0.5,
+     "mean_r": -0.062
+    },
+    "2013": {
+     "n": 17,
+     "win": 0.353,
+     "mean_r": -0.334
+    },
+    "2014": {
+     "n": 10,
+     "win": 0.3,
+     "mean_r": -0.234
+    },
+    "2015": {
+     "n": 15,
+     "win": 0.267,
+     "mean_r": -0.405
+    },
+    "2016": {
+     "n": 13,
+     "win": 0.385,
+     "mean_r": 0.03
+    },
+    "2017": {
+     "n": 20,
+     "win": 0.4,
+     "mean_r": -0.116
+    },
+    "2018": {
+     "n": 13,
+     "win": 0.308,
+     "mean_r": -0.301
+    },
+    "2019": {
+     "n": 37,
+     "win": 0.432,
+     "mean_r": -0.113
+    },
+    "2020": {
+     "n": 21,
+     "win": 0.619,
+     "mean_r": 0.283
+    },
+    "2021": {
+     "n": 41,
+     "win": 0.268,
+     "mean_r": 0.031
+    },
+    "2022": {
+     "n": 60,
+     "win": 0.3,
+     "mean_r": -0.316
+    },
+    "2023": {
+     "n": 66,
+     "win": 0.379,
+     "mean_r": -0.028
+    },
+    "2024": {
+     "n": 75,
+     "win": 0.44,
+     "mean_r": -0.014
+    },
+    "2025": {
+     "n": 111,
+     "win": 0.369,
+     "mean_r": -0.081
+    },
+    "2026": {
+     "n": 113,
+     "win": 0.381,
+     "mean_r": -0.021
+    }
+   },
+   "by_regime": {
+    "2011-2024 (weekly era)": {
+     "n": 400,
+     "win": 0.375,
+     "mean_r": -0.098
+    },
+    "Nov 2024 - Aug 2025 (one weekly index)": {
+     "n": 70,
+     "win": 0.329,
+     "mean_r": -0.16
+    },
+    "Sep 2025 + (Tuesday expiries)": {
+     "n": 163,
+     "win": 0.399,
+     "mean_r": -0.006
+    }
+   }
+  },
+  {
+   "name": "Near 52-week high, top decile -> CE (monthly, 20 sessions) [ATM]",
+   "strike_choice": "ATM",
+   "trades": 1041,
+   "independent_dates": 175,
+   "option_win_rate": 0.3353,
+   "option_mean_r": -0.0909,
+   "option_median_r": -0.3947,
+   "mean_r_90ci": [
+    -0.1555,
+    0.0291
+   ],
+   "worst_trade_r": -1.0,
+   "underlying_win_rate": 0.5466,
+   "underlying_mean_ret_pct": 0.798,
+   "break_even_cost_per_side": -0.026,
+   "by_year": {
+    "2011": {
+     "n": 26,
+     "win": 0.192,
+     "mean_r": -0.3
+    },
+    "2012": {
+     "n": 19,
+     "win": 0.421,
+     "mean_r": -0.023
+    },
+    "2013": {
+     "n": 31,
+     "win": 0.355,
+     "mean_r": 0.088
+    },
+    "2014": {
+     "n": 18,
+     "win": 0.167,
+     "mean_r": -0.473
+    },
+    "2015": {
+     "n": 32,
+     "win": 0.219,
+     "mean_r": -0.32
+    },
+    "2016": {
+     "n": 37,
+     "win": 0.324,
+     "mean_r": -0.136
+    },
+    "2017": {
+     "n": 43,
+     "win": 0.349,
+     "mean_r": -0.026
+    },
+    "2018": {
+     "n": 29,
+     "win": 0.31,
+     "mean_r": -0.154
+    },
+    "2019": {
+     "n": 52,
+     "win": 0.308,
+     "mean_r": -0.265
+    },
+    "2020": {
+     "n": 42,
+     "win": 0.548,
+     "mean_r": 0.287
+    },
+    "2021": {
+     "n": 77,
+     "win": 0.312,
+     "mean_r": -0.028
+    },
+    "2022": {
+     "n": 100,
+     "win": 0.28,
+     "mean_r": -0.332
+    },
+    "2023": {
+     "n": 102,
+     "win": 0.314,
+     "mean_r": -0.037
+    },
+    "2024": {
+     "n": 105,
+     "win": 0.438,
+     "mean_r": 0.07
+    },
+    "2025": {
+     "n": 157,
+     "win": 0.312,
+     "mean_r": -0.126
+    },
+    "2026": {
+     "n": 171,
+     "win": 0.357,
+     "mean_r": -0.039
+    }
+   },
+   "by_regime": {
+    "2011-2024 (weekly era)": {
+     "n": 702,
+     "win": 0.333,
+     "mean_r": -0.095
+    },
+    "Nov 2024 - Aug 2025 (one weekly index)": {
+     "n": 107,
+     "win": 0.299,
+     "mean_r": -0.188
+    },
+    "Sep 2025 + (Tuesday expiries)": {
+     "n": 232,
+     "win": 0.358,
+     "mean_r": -0.032
+    }
+   }
+  },
+  {
+   "name": "Near 52-week high, top decile -> CE (monthly, 20 sessions) [OTM]",
+   "strike_choice": "OTM",
+   "trades": 963,
+   "independent_dates": 173,
+   "option_win_rate": 0.297,
+   "option_mean_r": -0.0975,
+   "option_median_r": -0.5522,
+   "mean_r_90ci": [
+    -0.1794,
+    0.0307
+   ],
+   "worst_trade_r": -1.0,
+   "underlying_win_rate": 0.5545,
+   "underlying_mean_ret_pct": 0.884,
+   "break_even_cost_per_side": -0.0295,
+   "by_year": {
+    "2011": {
+     "n": 24,
+     "win": 0.125,
+     "mean_r": -0.5
+    },
+    "2012": {
+     "n": 17,
+     "win": 0.353,
+     "mean_r": 0.062
+    },
+    "2013": {
+     "n": 29,
+     "win": 0.31,
+     "mean_r": 0.004
+    },
+    "2014": {
+     "n": 17,
+     "win": 0.118,
+     "mean_r": -0.572
+    },
+    "2015": {
+     "n": 30,
+     "win": 0.2,
+     "mean_r": -0.391
+    },
+    "2016": {
+     "n": 35,
+     "win": 0.314,
+     "mean_r": -0.177
+    },
+    "2017": {
+     "n": 40,
+     "win": 0.35,
+     "mean_r": -0.073
+    },
+    "2018": {
+     "n": 25,
+     "win": 0.28,
+     "mean_r": -0.177
+    },
+    "2019": {
+     "n": 46,
+     "win": 0.283,
+     "mean_r": -0.339
+    },
+    "2020": {
+     "n": 40,
+     "win": 0.475,
+     "mean_r": 0.302
+    },
+    "2021": {
+     "n": 66,
+     "win": 0.303,
+     "mean_r": 0.001
+    },
+    "2022": {
+     "n": 91,
+     "win": 0.231,
+     "mean_r": -0.381
+    },
+    "2023": {
+     "n": 96,
+     "win": 0.24,
+     "mean_r": -0.061
+    },
+    "2024": {
+     "n": 95,
+     "win": 0.4,
+     "mean_r": 0.125
+    },
+    "2025": {
+     "n": 152,
+     "win": 0.296,
+     "mean_r": -0.15
+    },
+    "2026": {
+     "n": 160,
+     "win": 0.306,
+     "mean_r": 0.043
+    }
+   },
+   "by_regime": {
+    "2011-2024 (weekly era)": {
+     "n": 643,
+     "win": 0.294,
+     "mean_r": -0.118
+    },
+    "Nov 2024 - Aug 2025 (one weekly index)": {
+     "n": 100,
+     "win": 0.27,
+     "mean_r": -0.225
+    },
+    "Sep 2025 + (Tuesday expiries)": {
+     "n": 220,
+     "win": 0.318,
+     "mean_r": 0.022
+    }
+   }
+  },
+  {
+   "name": "Best sector momentum -> CE (monthly, 20 sessions) [ITM]",
+   "strike_choice": "ITM",
+   "trades": 431,
+   "independent_dates": 112,
+   "option_win_rate": 0.3318,
+   "option_mean_r": -0.1296,
+   "option_median_r": -0.3558,
+   "mean_r_90ci": [
+    -0.1722,
+    0.081
+   ],
+   "worst_trade_r": -1.0,
+   "underlying_win_rate": 0.471,
+   "underlying_mean_ret_pct": 0.24,
+   "break_even_cost_per_side": -0.0462,
+   "by_year": {
+    "2011": {
+     "n": 6,
+     "win": 0.167,
+     "mean_r": -0.48
+    },
+    "2012": {
+     "n": 5,
+     "win": 0.6,
+     "mean_r": 0.053
+    },
+    "2013": {
+     "n": 17,
+     "win": 0.412,
+     "mean_r": -0.292
+    },
+    "2014": {
+     "n": 19,
+     "win": 0.263,
+     "mean_r": -0.4
+    },
+    "2015": {
+     "n": 10,
+     "win": 0.1,
+     "mean_r": -0.312
+    },
+    "2016": {
+     "n": 10,
+     "win": 0.7,
+     "mean_r": 0.262
+    },
+    "2017": {
+     "n": 30,
+     "win": 0.2,
+     "mean_r": -0.287
+    },
+    "2018": {
+     "n": 6,
+     "win": 0.167,
+     "mean_r": -0.332
+    },
+    "2019": {
+     "n": 39,
+     "win": 0.282,
+     "mean_r": -0.277
+    },
+    "2020": {
+     "n": 16,
+     "win": 0.5,
+     "mean_r": 0.345
+    },
+    "2021": {
+     "n": 31,
+     "win": 0.452,
+     "mean_r": 0.146
+    },
+    "2022": {
+     "n": 33,
+     "win": 0.242,
+     "mean_r": -0.452
+    },
+    "2023": {
+     "n": 39,
+     "win": 0.462,
+     "mean_r": 0.16
+    },
+    "2024": {
+     "n": 50,
+     "win": 0.36,
+     "mean_r": -0.051
+    },
+    "2025": {
+     "n": 57,
+     "win": 0.175,
+     "mean_r": -0.349
+    },
+    "2026": {
+     "n": 63,
+     "win": 0.397,
+     "mean_r": 0.036
+    }
+   },
+   "by_regime": {
+    "2011-2024 (weekly era)": {
+     "n": 307,
+     "win": 0.352,
+     "mean_r": -0.117
+    },
+    "Nov 2024 - Aug 2025 (one weekly index)": {
+     "n": 19,
+     "win": 0.211,
+     "mean_r": -0.368
+    },
+    "Sep 2025 + (Tuesday expiries)": {
+     "n": 105,
+     "win": 0.295,
+     "mean_r": -0.123
+    }
+   }
+  },
+  {
+   "name": "Best sector momentum -> CE (monthly, 20 sessions) [ATM]",
+   "strike_choice": "ATM",
+   "trades": 781,
+   "independent_dates": 162,
+   "option_win_rate": 0.315,
+   "option_mean_r": -0.1441,
+   "option_median_r": -0.4791,
+   "mean_r_90ci": [
+    -0.1896,
+    -0.0071
+   ],
+   "worst_trade_r": -1.0,
+   "underlying_win_rate": 0.4994,
+   "underlying_mean_ret_pct": 0.392,
+   "break_even_cost_per_side": -0.0538,
+   "by_year": {
+    "2011": {
+     "n": 14,
+     "win": 0.143,
+     "mean_r": -0.414
+    },
+    "2012": {
+     "n": 14,
+     "win": 0.429,
+     "mean_r": -0.008
+    },
+    "2013": {
+     "n": 33,
+     "win": 0.303,
+     "mean_r": -0.268
+    },
+    "2014": {
+     "n": 35,
+     "win": 0.257,
+     "mean_r": -0.398
+    },
+    "2015": {
+     "n": 15,
+     "win": 0.267,
+     "mean_r": -0.456
+    },
+    "2016": {
+     "n": 27,
+     "win": 0.444,
+     "mean_r": -0.043
+    },
+    "2017": {
+     "n": 54,
+     "win": 0.278,
+     "mean_r": -0.046
+    },
+    "2018": {
+     "n": 26,
+     "win": 0.231,
+     "mean_r": -0.326
+    },
+    "2019": {
+     "n": 61,
+     "win": 0.262,
+     "mean_r": -0.244
+    },
+    "2020": {
+     "n": 35,
+     "win": 0.314,
+     "mean_r": -0.017
+    },
+    "2021": {
+     "n": 68,
+     "win": 0.412,
+     "mean_r": 0.15
+    },
+    "2022": {
+     "n": 68,
+     "win": 0.235,
+     "mean_r": -0.448
+    },
+    "2023": {
+     "n": 71,
+     "win": 0.366,
+     "mean_r": 0.105
+    },
+    "2024": {
+     "n": 72,
+     "win": 0.389,
+     "mean_r": -0.068
+    },
+    "2025": {
+     "n": 100,
+     "win": 0.21,
+     "mean_r": -0.378
+    },
+    "2026": {
+     "n": 88,
+     "win": 0.409,
+     "mean_r": 0.07
+    }
+   },
+   "by_regime": {
+    "2011-2024 (weekly era)": {
+     "n": 588,
+     "win": 0.321,
+     "mean_r": -0.132
+    },
+    "Nov 2024 - Aug 2025 (one weekly index)": {
+     "n": 35,
+     "win": 0.286,
+     "mean_r": -0.325
+    },
+    "Sep 2025 + (Tuesday expiries)": {
+     "n": 158,
+     "win": 0.297,
+     "mean_r": -0.148
+    }
+   }
+  },
+  {
+   "name": "Best sector momentum -> CE (monthly, 20 sessions) [OTM]",
+   "strike_choice": "OTM",
+   "trades": 725,
+   "independent_dates": 159,
+   "option_win_rate": 0.2717,
+   "option_mean_r": -0.1922,
+   "option_median_r": -0.606,
+   "mean_r_90ci": [
+    -0.2255,
+    0.0081
+   ],
+   "worst_trade_r": -1.0,
+   "underlying_win_rate": 0.4952,
+   "underlying_mean_ret_pct": 0.273,
+   "break_even_cost_per_side": -0.0788,
+   "by_year": {
+    "2011": {
+     "n": 14,
+     "win": 0.143,
+     "mean_r": -0.476
+    },
+    "2012": {
+     "n": 13,
+     "win": 0.308,
+     "mean_r": -0.149
+    },
+    "2013": {
+     "n": 28,
+     "win": 0.286,
+     "mean_r": -0.325
+    },
+    "2014": {
+     "n": 33,
+     "win": 0.182,
+     "mean_r": -0.498
+    },
+    "2015": {
+     "n": 15,
+     "win": 0.133,
+     "mean_r": -0.609
+    },
+    "2016": {
+     "n": 24,
+     "win": 0.292,
+     "mean_r": -0.184
+    },
+    "2017": {
+     "n": 50,
+     "win": 0.24,
+     "mean_r": -0.22
+    },
+    "2018": {
+     "n": 24,
+     "win": 0.208,
+     "mean_r": -0.37
+    },
+    "2019": {
+     "n": 52,
+     "win": 0.269,
+     "mean_r": -0.234
+    },
+    "2020": {
+     "n": 33,
+     "win": 0.303,
+     "mean_r": 0.028
+    },
+    "2021": {
+     "n": 66,
+     "win": 0.394,
+     "mean_r": 0.134
+    },
+    "2022": {
+     "n": 61,
+     "win": 0.197,
+     "mean_r": -0.517
+    },
+    "2023": {
+     "n": 68,
+     "win": 0.294,
+     "mean_r": 0.02
+    },
+    "2024": {
+     "n": 67,
+     "win": 0.313,
+     "mean_r": -0.099
+    },
+    "2025": {
+     "n": 97,
+     "win": 0.196,
+     "mean_r": -0.472
+    },
+    "2026": {
+     "n": 80,
+     "win": 0.362,
+     "mean_r": 0.166
+    }
+   },
+   "by_regime": {
+    "2011-2024 (weekly era)": {
+     "n": 543,
+     "win": 0.274,
+     "mean_r": -0.19
+    },
+    "Nov 2024 - Aug 2025 (one weekly index)": {
+     "n": 32,
+     "win": 0.281,
+     "mean_r": -0.382
+    },
+    "Sep 2025 + (Tuesday expiries)": {
+     "n": 150,
+     "win": 0.26,
+     "mean_r": -0.159
+    }
+   }
+  },
+  {
+   "name": "Turn of month NIFTY -> CE (4 sessions) [ITM]",
+   "strike_choice": "ITM",
+   "trades": 190,
+   "independent_dates": 190,
+   "option_win_rate": 0.4947,
+   "option_mean_r": 0.0553,
+   "option_median_r": -0.0035,
+   "mean_r_90ci": [
+    -0.0049,
+    0.1068
+   ],
+   "worst_trade_r": -0.909,
+   "underlying_win_rate": 0.6032,
+   "underlying_mean_ret_pct": 0.44,
+   "break_even_cost_per_side": 0.0339,
+   "by_year": {
+    "2011": {
+     "n": 12,
+     "win": 0.583,
+     "mean_r": 0.032
+    },
+    "2012": {
+     "n": 12,
+     "win": 0.667,
+     "mean_r": 0.168
+    },
+    "2013": {
+     "n": 12,
+     "win": 0.417,
+     "mean_r": -0.1
+    },
+    "2014": {
+     "n": 12,
+     "win": 0.667,
+     "mean_r": 0.173
+    },
+    "2015": {
+     "n": 12,
+     "win": 0.417,
+     "mean_r": -0.033
+    },
+    "2016": {
+     "n": 12,
+     "win": 0.5,
+     "mean_r": 0.048
+    },
+    "2017": {
+     "n": 12,
+     "win": 0.583,
+     "mean_r": 0.059
+    },
+    "2018": {
+     "n": 12,
+     "win": 0.25,
+     "mean_r": -0.204
+    },
+    "2019": {
+     "n": 12,
+     "win": 0.25,
+     "mean_r": -0.124
+    },
+    "2020": {
+     "n": 12,
+     "win": 0.5,
+     "mean_r": 0.161
+    },
+    "2021": {
+     "n": 12,
+     "win": 0.667,
+     "mean_r": 0.432
+    },
+    "2022": {
+     "n": 12,
+     "win": 0.583,
+     "mean_r": 0.169
+    },
+    "2023": {
+     "n": 12,
+     "win": 0.5,
+     "mean_r": 0.183
+    },
+    "2024": {
+     "n": 12,
+     "win": 0.5,
+     "mean_r": 0.026
+    },
+    "2025": {
+     "n": 12,
+     "win": 0.333,
+     "mean_r": -0.135
+    },
+    "2026": {
+     "n": 10,
+     "win": 0.5,
+     "mean_r": 0.025
+    }
+   },
+   "by_regime": {
+    "2011-2024 (weekly era)": {
+     "n": 166,
+     "win": 0.5,
+     "mean_r": 0.063
+    },
+    "Nov 2024 - Aug 2025 (one weekly index)": {
+     "n": 10,
+     "win": 0.4,
+     "mean_r": -0.052
+    },
+    "Sep 2025 + (Tuesday expiries)": {
+     "n": 14,
+     "win": 0.5,
+     "mean_r": 0.04
+    }
+   }
+  },
+  {
+   "name": "Turn of month NIFTY -> CE (4 sessions) [ATM]",
+   "strike_choice": "ATM",
+   "trades": 190,
+   "independent_dates": 190,
+   "option_win_rate": 0.4789,
+   "option_mean_r": 0.0872,
+   "option_median_r": -0.053,
+   "mean_r_90ci": [
+    0.0076,
+    0.1781
+   ],
+   "worst_trade_r": -0.9593,
+   "underlying_win_rate": 0.6032,
+   "underlying_mean_ret_pct": 0.44,
+   "break_even_cost_per_side": 0.05,
+   "by_year": {
+    "2011": {
+     "n": 12,
+     "win": 0.5,
+     "mean_r": 0.04
+    },
+    "2012": {
+     "n": 12,
+     "win": 0.667,
+     "mean_r": 0.22
+    },
+    "2013": {
+     "n": 12,
+     "win": 0.417,
+     "mean_r": -0.132
+    },
+    "2014": {
+     "n": 12,
+     "win": 0.583,
+     "mean_r": 0.22
+    },
+    "2015": {
+     "n": 12,
+     "win": 0.417,
+     "mean_r": -0.048
+    },
+    "2016": {
+     "n": 12,
+     "win": 0.5,
+     "mean_r": 0.067
+    },
+    "2017": {
+     "n": 12,
+     "win": 0.583,
+     "mean_r": 0.065
+    },
+    "2018": {
+     "n": 12,
+     "win": 0.25,
+     "mean_r": -0.244
+    },
+    "2019": {
+     "n": 12,
+     "win": 0.25,
+     "mean_r": -0.193
+    },
+    "2020": {
+     "n": 12,
+     "win": 0.583,
+     "mean_r": 0.288
+    },
+    "2021": {
+     "n": 12,
+     "win": 0.667,
+     "mean_r": 0.747
+    },
+    "2022": {
+     "n": 12,
+     "win": 0.583,
+     "mean_r": 0.228
+    },
+    "2023": {
+     "n": 12,
+     "win": 0.417,
+     "mean_r": 0.349
+    },
+    "2024": {
+     "n": 12,
+     "win": 0.5,
+     "mean_r": 0.026
+    },
+    "2025": {
+     "n": 12,
+     "win": 0.25,
+     "mean_r": -0.259
+    },
+    "2026": {
+     "n": 10,
+     "win": 0.5,
+     "mean_r": 0.008
+    }
+   },
+   "by_regime": {
+    "2011-2024 (weekly era)": {
+     "n": 166,
+     "win": 0.488,
+     "mean_r": 0.106
+    },
+    "Nov 2024 - Aug 2025 (one weekly index)": {
+     "n": 10,
+     "win": 0.3,
+     "mean_r": -0.144
+    },
+    "Sep 2025 + (Tuesday expiries)": {
+     "n": 14,
+     "win": 0.5,
+     "mean_r": 0.034
+    }
+   }
+  },
+  {
+   "name": "Turn of month NIFTY -> CE (4 sessions) [OTM]",
+   "strike_choice": "OTM",
+   "trades": 190,
+   "independent_dates": 190,
+   "option_win_rate": 0.4316,
+   "option_mean_r": 0.1655,
+   "option_median_r": -0.1534,
+   "mean_r_90ci": [
+    0.0296,
+    0.3
+   ],
+   "worst_trade_r": -0.9506,
+   "underlying_win_rate": 0.6032,
+   "underlying_mean_ret_pct": 0.44,
+   "break_even_cost_per_side": 0.0896,
+   "by_year": {
+    "2011": {
+     "n": 12,
+     "win": 0.5,
+     "mean_r": 0.053
+    },
+    "2012": {
+     "n": 12,
+     "win": 0.583,
+     "mean_r": 0.303
+    },
+    "2013": {
+     "n": 12,
+     "win": 0.417,
+     "mean_r": -0.174
+    },
+    "2014": {
+     "n": 12,
+     "win": 0.5,
+     "mean_r": 0.284
+    },
+    "2015": {
+     "n": 12,
+     "win": 0.417,
+     "mean_r": -0.051
+    },
+    "2016": {
+     "n": 12,
+     "win": 0.5,
+     "mean_r": 0.07
+    },
+    "2017": {
+     "n": 12,
+     "win": 0.5,
+     "mean_r": 0.016
+    },
+    "2018": {
+     "n": 12,
+     "win": 0.25,
+     "mean_r": -0.269
+    },
+    "2019": {
+     "n": 12,
+     "win": 0.167,
+     "mean_r": -0.358
+    },
+    "2020": {
+     "n": 12,
+     "win": 0.417,
+     "mean_r": 0.434
+    },
+    "2021": {
+     "n": 12,
+     "win": 0.583,
+     "mean_r": 1.398
+    },
+    "2022": {
+     "n": 12,
+     "win": 0.583,
+     "mean_r": 0.331
+    },
+    "2023": {
+     "n": 12,
+     "win": 0.417,
+     "mean_r": 1.024
+    },
+    "2024": {
+     "n": 12,
+     "win": 0.417,
+     "mean_r": 0.03
+    },
+    "2025": {
+     "n": 12,
+     "win": 0.167,
+     "mean_r": -0.446
+    },
+    "2026": {
+     "n": 10,
+     "win": 0.5,
+     "mean_r": -0.027
+    }
+   },
+   "by_regime": {
+    "2011-2024 (weekly era)": {
+     "n": 166,
+     "win": 0.44,
+     "mean_r": 0.201
+    },
+    "Nov 2024 - Aug 2025 (one weekly index)": {
+     "n": 10,
+     "win": 0.2,
+     "mean_r": -0.169
+    },
+    "Sep 2025 + (Tuesday expiries)": {
+     "n": 14,
+     "win": 0.5,
+     "mean_r": -0.021
+    }
+   }
+  },
+  {
+   "name": "Turn of month BANKNIFTY -> CE (4 sessions) [ITM]",
+   "strike_choice": "ITM",
+   "trades": 170,
+   "independent_dates": 170,
+   "option_win_rate": 0.4824,
+   "option_mean_r": 0.0663,
+   "option_median_r": -0.009,
+   "mean_r_90ci": [
+    -0.0104,
+    0.139
+   ],
+   "worst_trade_r": -0.9038,
+   "underlying_win_rate": 0.5858,
+   "underlying_mean_ret_pct": 0.544,
+   "break_even_cost_per_side": 0.0394,
+   "by_year": {
+    "2011": {
+     "n": 12,
+     "win": 0.583,
+     "mean_r": 0.126
+    },
+    "2012": {
+     "n": 12,
+     "win": 0.583,
+     "mean_r": 0.266
+    },
+    "2013": {
+     "n": 12,
+     "win": 0.417,
+     "mean_r": -0.137
+    },
+    "2014": {
+     "n": 12,
+     "win": 0.75,
+     "mean_r": 0.241
+    },
+    "2015": {
+     "n": 12,
+     "win": 0.417,
+     "mean_r": -0.11
+    },
+    "2016": {
+     "n": 6,
+     "win": 0.167,
+     "mean_r": -0.117
+    },
+    "2017": {
+     "n": 5,
+     "win": 0.6,
+     "mean_r": 0.262
+    },
+    "2018": {
+     "n": 8,
+     "win": 0.375,
+     "mean_r": -0.152
+    },
+    "2019": {
+     "n": 10,
+     "win": 0.2,
+     "mean_r": -0.265
+    },
+    "2020": {
+     "n": 10,
+     "win": 0.5,
+     "mean_r": 0.26
+    },
+    "2021": {
+     "n": 12,
+     "win": 0.417,
+     "mean_r": 0.37
+    },
+    "2022": {
+     "n": 12,
+     "win": 0.667,
+     "mean_r": 0.144
+    },
+    "2023": {
+     "n": 12,
+     "win": 0.5,
+     "mean_r": 0.168
+    },
+    "2024": {
+     "n": 12,
+     "win": 0.417,
+     "mean_r": -0.008
+    },
+    "2025": {
+     "n": 12,
+     "win": 0.417,
+     "mean_r": -0.06
+    },
+    "2026": {
+     "n": 11,
+     "win": 0.545,
+     "mean_r": -0.007
+    }
+   },
+   "by_regime": {
+    "2011-2024 (weekly era)": {
+     "n": 145,
+     "win": 0.483,
+     "mean_r": 0.083
+    },
+    "Nov 2024 - Aug 2025 (one weekly index)": {
+     "n": 10,
+     "win": 0.4,
+     "mean_r": -0.118
+    },
+    "Sep 2025 + (Tuesday expiries)": {
+     "n": 15,
+     "win": 0.533,
+     "mean_r": 0.027
+    }
+   }
+  },
+  {
+   "name": "Turn of month BANKNIFTY -> CE (4 sessions) [ATM]",
+   "strike_choice": "ATM",
+   "trades": 181,
+   "independent_dates": 181,
+   "option_win_rate": 0.4199,
+   "option_mean_r": 0.0548,
+   "option_median_r": -0.1005,
+   "mean_r_90ci": [
+    -0.0376,
+    0.1499
+   ],
+   "worst_trade_r": -1.0,
+   "underlying_win_rate": 0.5778,
+   "underlying_mean_ret_pct": 0.491,
+   "break_even_cost_per_side": 0.0336,
+   "by_year": {
+    "2011": {
+     "n": 12,
+     "win": 0.5,
+     "mean_r": 0.167
+    },
+    "2012": {
+     "n": 12,
+     "win": 0.583,
+     "mean_r": 0.292
+    },
+    "2013": {
+     "n": 12,
+     "win": 0.417,
+     "mean_r": -0.153
+    },
+    "2014": {
+     "n": 12,
+     "win": 0.75,
+     "mean_r": 0.264
+    },
+    "2015": {
+     "n": 12,
+     "win": 0.333,
+     "mean_r": -0.127
+    },
+    "2016": {
+     "n": 6,
+     "win": 0.167,
+     "mean_r": -0.088
+    },
+    "2017": {
+     "n": 11,
+     "win": 0.364,
+     "mean_r": -0.128
+    },
+    "2018": {
+     "n": 10,
+     "win": 0.3,
+     "mean_r": -0.307
+    },
+    "2019": {
+     "n": 12,
+     "win": 0.167,
+     "mean_r": -0.281
+    },
+    "2020": {
+     "n": 11,
+     "win": 0.455,
+     "mean_r": 0.244
+    },
+    "2021": {
+     "n": 12,
+     "win": 0.5,
+     "mean_r": 0.607
+    },
+    "2022": {
+     "n": 12,
+     "win": 0.583,
+     "mean_r": 0.174
+    },
+    "2023": {
+     "n": 12,
+     "win": 0.5,
+     "mean_r": 0.296
+    },
+    "2024": {
+     "n": 12,
+     "win": 0.25,
+     "mean_r": -0.125
+    },
+    "2025": {
+     "n": 12,
+     "win": 0.25,
+     "mean_r": -0.091
+    },
+    "2026": {
+     "n": 11,
+     "win": 0.455,
+     "mean_r": -0.004
+    }
+   },
+   "by_regime": {
+    "2011-2024 (weekly era)": {
+     "n": 156,
+     "win": 0.429,
+     "mean_r": 0.073
+    },
+    "Nov 2024 - Aug 2025 (one weekly index)": {
+     "n": 10,
+     "win": 0.2,
+     "mean_r": -0.22
+    },
+    "Sep 2025 + (Tuesday expiries)": {
+     "n": 15,
+     "win": 0.467,
+     "mean_r": 0.045
+    }
+   }
+  },
+  {
+   "name": "Turn of month BANKNIFTY -> CE (4 sessions) [OTM]",
+   "strike_choice": "OTM",
+   "trades": 181,
+   "independent_dates": 181,
+   "option_win_rate": 0.3923,
+   "option_mean_r": 0.0783,
+   "option_median_r": -0.2237,
+   "mean_r_90ci": [
+    -0.0675,
+    0.2242
+   ],
+   "worst_trade_r": -1.0,
+   "underlying_win_rate": 0.5778,
+   "underlying_mean_ret_pct": 0.491,
+   "break_even_cost_per_side": 0.0455,
+   "by_year": {
+    "2011": {
+     "n": 12,
+     "win": 0.5,
+     "mean_r": 0.142
+    },
+    "2012": {
+     "n": 12,
+     "win": 0.583,
+     "mean_r": 0.353
+    },
+    "2013": {
+     "n": 12,
+     "win": 0.417,
+     "mean_r": -0.186
+    },
+    "2014": {
+     "n": 12,
+     "win": 0.75,
+     "mean_r": 0.306
+    },
+    "2015": {
+     "n": 12,
+     "win": 0.333,
+     "mean_r": -0.138
+    },
+    "2016": {
+     "n": 6,
+     "win": 0.167,
+     "mean_r": -0.193
+    },
+    "2017": {
+     "n": 11,
+     "win": 0.364,
+     "mean_r": -0.235
+    },
+    "2018": {
+     "n": 10,
+     "win": 0.2,
+     "mean_r": -0.404
+    },
+    "2019": {
+     "n": 12,
+     "win": 0.167,
+     "mean_r": -0.392
+    },
+    "2020": {
+     "n": 11,
+     "win": 0.364,
+     "mean_r": 0.217
+    },
+    "2021": {
+     "n": 12,
+     "win": 0.417,
+     "mean_r": 0.922
+    },
+    "2022": {
+     "n": 12,
+     "win": 0.5,
+     "mean_r": 0.152
+    },
+    "2023": {
+     "n": 12,
+     "win": 0.417,
+     "mean_r": 0.788
+    },
+    "2024": {
+     "n": 12,
+     "win": 0.25,
+     "mean_r": -0.19
+    },
+    "2025": {
+     "n": 12,
+     "win": 0.25,
+     "mean_r": -0.1
+    },
+    "2026": {
+     "n": 11,
+     "win": 0.455,
+     "mean_r": -0.029
+    }
+   },
+   "by_regime": {
+    "2011-2024 (weekly era)": {
+     "n": 156,
+     "win": 0.397,
+     "mean_r": 0.102
+    },
+    "Nov 2024 - Aug 2025 (one weekly index)": {
+     "n": 10,
+     "win": 0.2,
+     "mean_r": -0.261
+    },
+    "Sep 2025 + (Tuesday expiries)": {
+     "n": 15,
+     "win": 0.467,
+     "mean_r": 0.06
+    }
+   }
+  },
+  {
+   "name": "NR7 squeeze breakout NIFTY (3 sessions) [ITM]",
+   "strike_choice": "ITM",
+   "trades": 78,
+   "independent_dates": 78,
+   "option_win_rate": 0.4103,
+   "option_mean_r": -0.0274,
+   "option_median_r": -0.0916,
+   "mean_r_90ci": [
+    -0.1146,
+    0.0574
+   ],
+   "worst_trade_r": -0.6319,
+   "underlying_win_rate": 0.4487,
+   "underlying_mean_ret_pct": -0.038,
+   "break_even_cost_per_side": -0.008,
+   "by_year": {
+    "2011": {
+     "n": 3,
+     "win": 0.333,
+     "mean_r": 0.19
+    },
+    "2012": {
+     "n": 6,
+     "win": 0.167,
+     "mean_r": -0.316
+    },
+    "2013": {
+     "n": 4,
+     "win": 0.25,
+     "mean_r": -0.161
+    },
+    "2014": {
+     "n": 4,
+     "win": 0.25,
+     "mean_r": -0.308
+    },
+    "2015": {
+     "n": 3,
+     "win": 0.333,
+     "mean_r": -0.202
+    },
+    "2016": {
+     "n": 7,
+     "win": 0.429,
+     "mean_r": 0.004
+    },
+    "2017": {
+     "n": 5,
+     "win": 0.4,
+     "mean_r": 0.009
+    },
+    "2018": {
+     "n": 2,
+     "win": 0.0,
+     "mean_r": -0.134
+    },
+    "2019": {
+     "n": 7,
+     "win": 0.571,
+     "mean_r": 0.002
+    },
+    "2020": {
+     "n": 6,
+     "win": 0.5,
+     "mean_r": 0.237
+    },
+    "2021": {
+     "n": 7,
+     "win": 0.429,
+     "mean_r": -0.121
+    },
+    "2022": {
+     "n": 6,
+     "win": 0.333,
+     "mean_r": -0.21
+    },
+    "2023": {
+     "n": 6,
+     "win": 0.667,
+     "mean_r": 0.353
+    },
+    "2024": {
+     "n": 1,
+     "win": 0.0,
+     "mean_r": -0.501
+    },
+    "2025": {
+     "n": 7,
+     "win": 0.714,
+     "mean_r": 0.195
+    },
+    "2026": {
+     "n": 4,
+     "win": 0.25,
+     "mean_r": -0.112
+    }
+   },
+   "by_regime": {
+    "2011-2024 (weekly era)": {
+     "n": 67,
+     "win": 0.388,
+     "mean_r": -0.046
+    },
+    "Nov 2024 - Aug 2025 (one weekly index)": {
+     "n": 5,
+     "win": 0.8,
+     "mean_r": 0.292
+    },
+    "Sep 2025 + (Tuesday expiries)": {
+     "n": 6,
+     "win": 0.333,
+     "mean_r": -0.091
+    }
+   }
+  },
+  {
+   "name": "NR7 squeeze breakout NIFTY (3 sessions) [ATM]",
+   "strike_choice": "ATM",
+   "trades": 78,
+   "independent_dates": 78,
+   "option_win_rate": 0.3462,
+   "option_mean_r": -0.0134,
+   "option_median_r": -0.2102,
+   "mean_r_90ci": [
+    -0.1377,
+    0.1135
+   ],
+   "worst_trade_r": -0.7961,
+   "underlying_win_rate": 0.4487,
+   "underlying_mean_ret_pct": -0.038,
+   "break_even_cost_per_side": -0.0009,
+   "by_year": {
+    "2011": {
+     "n": 3,
+     "win": 0.333,
+     "mean_r": 0.222
+    },
+    "2012": {
+     "n": 6,
+     "win": 0.167,
+     "mean_r": -0.385
+    },
+    "2013": {
+     "n": 4,
+     "win": 0.25,
+     "mean_r": -0.213
+    },
+    "2014": {
+     "n": 4,
+     "win": 0.25,
+     "mean_r": -0.387
+    },
+    "2015": {
+     "n": 3,
+     "win": 0.0,
+     "mean_r": -0.31
+    },
+    "2016": {
+     "n": 7,
+     "win": 0.429,
+     "mean_r": 0.055
+    },
+    "2017": {
+     "n": 5,
+     "win": 0.4,
+     "mean_r": 0.099
+    },
+    "2018": {
+     "n": 2,
+     "win": 0.0,
+     "mean_r": -0.232
+    },
+    "2019": {
+     "n": 7,
+     "win": 0.429,
+     "mean_r": 0.036
+    },
+    "2020": {
+     "n": 6,
+     "win": 0.5,
+     "mean_r": 0.383
+    },
+    "2021": {
+     "n": 7,
+     "win": 0.286,
+     "mean_r": -0.179
+    },
+    "2022": {
+     "n": 6,
+     "win": 0.167,
+     "mean_r": -0.325
+    },
+    "2023": {
+     "n": 6,
+     "win": 0.667,
+     "mean_r": 0.605
+    },
+    "2024": {
+     "n": 1,
+     "win": 0.0,
+     "mean_r": -0.742
+    },
+    "2025": {
+     "n": 7,
+     "win": 0.571,
+     "mean_r": 0.32
+    },
+    "2026": {
+     "n": 4,
+     "win": 0.25,
+     "mean_r": -0.244
+    }
+   },
+   "by_regime": {
+    "2011-2024 (weekly era)": {
+     "n": 67,
+     "win": 0.328,
+     "mean_r": -0.035
+    },
+    "Nov 2024 - Aug 2025 (one weekly index)": {
+     "n": 5,
+     "win": 0.6,
+     "mean_r": 0.48
+    },
+    "Sep 2025 + (Tuesday expiries)": {
+     "n": 6,
+     "win": 0.333,
+     "mean_r": -0.189
+    }
+   }
+  },
+  {
+   "name": "NR7 squeeze breakout NIFTY (3 sessions) [OTM]",
+   "strike_choice": "OTM",
+   "trades": 78,
+   "independent_dates": 78,
+   "option_win_rate": 0.3333,
+   "option_mean_r": 0.086,
+   "option_median_r": -0.354,
+   "mean_r_90ci": [
+    -0.1147,
+    0.3488
+   ],
+   "worst_trade_r": -0.8995,
+   "underlying_win_rate": 0.4487,
+   "underlying_mean_ret_pct": -0.038,
+   "break_even_cost_per_side": 0.0494,
+   "by_year": {
+    "2011": {
+     "n": 3,
+     "win": 0.333,
+     "mean_r": 0.253
+    },
+    "2012": {
+     "n": 6,
+     "win": 0.167,
+     "mean_r": -0.451
+    },
+    "2013": {
+     "n": 4,
+     "win": 0.0,
+     "mean_r": -0.295
+    },
+    "2014": {
+     "n": 4,
+     "win": 0.25,
+     "mean_r": -0.424
+    },
+    "2015": {
+     "n": 3,
+     "win": 0.0,
+     "mean_r": -0.425
+    },
+    "2016": {
+     "n": 7,
+     "win": 0.429,
+     "mean_r": 0.164
+    },
+    "2017": {
+     "n": 5,
+     "win": 0.4,
+     "mean_r": 0.284
+    },
+    "2018": {
+     "n": 2,
+     "win": 0.0,
+     "mean_r": -0.351
+    },
+    "2019": {
+     "n": 7,
+     "win": 0.429,
+     "mean_r": 0.042
+    },
+    "2020": {
+     "n": 6,
+     "win": 0.5,
+     "mean_r": 0.944
+    },
+    "2021": {
+     "n": 7,
+     "win": 0.286,
+     "mean_r": -0.286
+    },
+    "2022": {
+     "n": 6,
+     "win": 0.167,
+     "mean_r": -0.439
+    },
+    "2023": {
+     "n": 6,
+     "win": 0.667,
+     "mean_r": 1.406
+    },
+    "2024": {
+     "n": 1,
+     "win": 0.0,
+     "mean_r": -0.847
+    },
+    "2025": {
+     "n": 7,
+     "win": 0.571,
+     "mean_r": 0.498
+    },
+    "2026": {
+     "n": 4,
+     "win": 0.25,
+     "mean_r": -0.364
+    }
+   },
+   "by_regime": {
+    "2011-2024 (weekly era)": {
+     "n": 67,
+     "win": 0.313,
+     "mean_r": 0.07
+    },
+    "Nov 2024 - Aug 2025 (one weekly index)": {
+     "n": 5,
+     "win": 0.6,
+     "mean_r": 0.744
+    },
+    "Sep 2025 + (Tuesday expiries)": {
+     "n": 6,
+     "win": 0.333,
+     "mean_r": -0.282
+    }
+   }
+  },
+  {
+   "name": "NR7 squeeze breakout BANKNIFTY (3 sessions) [ITM]",
+   "strike_choice": "ITM",
+   "trades": 87,
+   "independent_dates": 87,
+   "option_win_rate": 0.4943,
+   "option_mean_r": 0.0698,
+   "option_median_r": -0.0061,
+   "mean_r_90ci": [
+    -0.0101,
+    0.1545
+   ],
+   "worst_trade_r": -0.8155,
+   "underlying_win_rate": 0.5517,
+   "underlying_mean_ret_pct": 0.199,
+   "break_even_cost_per_side": 0.0412,
+   "by_year": {
+    "2011": {
+     "n": 1,
+     "win": 1.0,
+     "mean_r": 0.186
+    },
+    "2012": {
+     "n": 9,
+     "win": 0.222,
+     "mean_r": -0.174
+    },
+    "2013": {
+     "n": 5,
+     "win": 0.4,
+     "mean_r": 0.04
+    },
+    "2014": {
+     "n": 6,
+     "win": 0.333,
+     "mean_r": -0.084
+    },
+    "2015": {
+     "n": 8,
+     "win": 0.625,
+     "mean_r": 0.148
+    },
+    "2016": {
+     "n": 4,
+     "win": 0.25,
+     "mean_r": -0.254
+    },
+    "2017": {
+     "n": 3,
+     "win": 1.0,
+     "mean_r": 0.514
+    },
+    "2018": {
+     "n": 1,
+     "win": 0.0,
+     "mean_r": -0.107
+    },
+    "2019": {
+     "n": 6,
+     "win": 0.5,
+     "mean_r": 0.056
+    },
+    "2020": {
+     "n": 5,
+     "win": 0.6,
+     "mean_r": 0.381
+    },
+    "2021": {
+     "n": 4,
+     "win": 0.25,
+     "mean_r": -0.13
+    },
+    "2022": {
+     "n": 11,
+     "win": 0.636,
+     "mean_r": 0.138
+    },
+    "2023": {
+     "n": 5,
+     "win": 0.4,
+     "mean_r": -0.101
+    },
+    "2024": {
+     "n": 5,
+     "win": 0.8,
+     "mean_r": 0.401
+    },
+    "2025": {
+     "n": 9,
+     "win": 0.556,
+     "mean_r": 0.221
+    },
+    "2026": {
+     "n": 5,
+     "win": 0.4,
+     "mean_r": -0.117
+    }
+   },
+   "by_regime": {
+    "2011-2024 (weekly era)": {
+     "n": 73,
+     "win": 0.493,
+     "mean_r": 0.064
+    },
+    "Nov 2024 - Aug 2025 (one weekly index)": {
+     "n": 7,
+     "win": 0.714,
+     "mean_r": 0.361
+    },
+    "Sep 2025 + (Tuesday expiries)": {
+     "n": 7,
+     "win": 0.286,
+     "mean_r": -0.16
+    }
+   }
+  },
+  {
+   "name": "NR7 squeeze breakout BANKNIFTY (3 sessions) [ATM]",
+   "strike_choice": "ATM",
+   "trades": 91,
+   "independent_dates": 91,
+   "option_win_rate": 0.4835,
+   "option_mean_r": 0.1115,
+   "option_median_r": -0.024,
+   "mean_r_90ci": [
+    0.0077,
+    0.2266
+   ],
+   "worst_trade_r": -0.8355,
+   "underlying_win_rate": 0.5714,
+   "underlying_mean_ret_pct": 0.255,
+   "break_even_cost_per_side": 0.0623,
+   "by_year": {
+    "2011": {
+     "n": 1,
+     "win": 1.0,
+     "mean_r": 0.142
+    },
+    "2012": {
+     "n": 9,
+     "win": 0.222,
+     "mean_r": -0.184
+    },
+    "2013": {
+     "n": 5,
+     "win": 0.4,
+     "mean_r": 0.008
+    },
+    "2014": {
+     "n": 6,
+     "win": 0.333,
+     "mean_r": -0.1
+    },
+    "2015": {
+     "n": 8,
+     "win": 0.625,
+     "mean_r": 0.199
+    },
+    "2016": {
+     "n": 8,
+     "win": 0.375,
+     "mean_r": -0.002
+    },
+    "2017": {
+     "n": 3,
+     "win": 1.0,
+     "mean_r": 0.67
+    },
+    "2018": {
+     "n": 1,
+     "win": 0.0,
+     "mean_r": -0.27
+    },
+    "2019": {
+     "n": 6,
+     "win": 0.5,
+     "mean_r": 0.064
+    },
+    "2020": {
+     "n": 5,
+     "win": 0.6,
+     "mean_r": 0.733
+    },
+    "2021": {
+     "n": 4,
+     "win": 0.25,
+     "mean_r": -0.174
+    },
+    "2022": {
+     "n": 11,
+     "win": 0.545,
+     "mean_r": 0.12
+    },
+    "2023": {
+     "n": 5,
+     "win": 0.4,
+     "mean_r": -0.053
+    },
+    "2024": {
+     "n": 5,
+     "win": 0.8,
+     "mean_r": 0.497
+    },
+    "2025": {
+     "n": 9,
+     "win": 0.556,
+     "mean_r": 0.317
+    },
+    "2026": {
+     "n": 5,
+     "win": 0.4,
+     "mean_r": -0.169
+    }
+   },
+   "by_regime": {
+    "2011-2024 (weekly era)": {
+     "n": 77,
+     "win": 0.481,
+     "mean_r": 0.106
+    },
+    "Nov 2024 - Aug 2025 (one weekly index)": {
+     "n": 7,
+     "win": 0.714,
+     "mean_r": 0.51
+    },
+    "Sep 2025 + (Tuesday expiries)": {
+     "n": 7,
+     "win": 0.286,
+     "mean_r": -0.224
+    }
+   }
+  },
+  {
+   "name": "NR7 squeeze breakout BANKNIFTY (3 sessions) [OTM]",
+   "strike_choice": "OTM",
+   "trades": 91,
+   "independent_dates": 91,
+   "option_win_rate": 0.4505,
+   "option_mean_r": 0.1603,
+   "option_median_r": -0.0839,
+   "mean_r_90ci": [
+    -0.0037,
+    0.319
+   ],
+   "worst_trade_r": -0.9085,
+   "underlying_win_rate": 0.5714,
+   "underlying_mean_ret_pct": 0.255,
+   "break_even_cost_per_side": 0.087,
+   "by_year": {
+    "2011": {
+     "n": 1,
+     "win": 1.0,
+     "mean_r": 0.141
+    },
+    "2012": {
+     "n": 9,
+     "win": 0.222,
+     "mean_r": -0.228
+    },
+    "2013": {
+     "n": 5,
+     "win": 0.4,
+     "mean_r": -0.009
+    },
+    "2014": {
+     "n": 6,
+     "win": 0.333,
+     "mean_r": -0.139
+    },
+    "2015": {
+     "n": 8,
+     "win": 0.625,
+     "mean_r": 0.234
+    },
+    "2016": {
+     "n": 8,
+     "win": 0.375,
+     "mean_r": 0.038
+    },
+    "2017": {
+     "n": 3,
+     "win": 1.0,
+     "mean_r": 0.863
+    },
+    "2018": {
+     "n": 1,
+     "win": 0.0,
+     "mean_r": -0.433
+    },
+    "2019": {
+     "n": 6,
+     "win": 0.5,
+     "mean_r": 0.133
+    },
+    "2020": {
+     "n": 5,
+     "win": 0.6,
+     "mean_r": 0.837
+    },
+    "2021": {
+     "n": 4,
+     "win": 0.25,
+     "mean_r": -0.202
+    },
+    "2022": {
+     "n": 11,
+     "win": 0.455,
+     "mean_r": 0.115
+    },
+    "2023": {
+     "n": 5,
+     "win": 0.2,
+     "mean_r": 0.199
+    },
+    "2024": {
+     "n": 5,
+     "win": 0.8,
+     "mean_r": 0.596
+    },
+    "2025": {
+     "n": 9,
+     "win": 0.444,
+     "mean_r": 0.527
+    },
+    "2026": {
+     "n": 5,
+     "win": 0.4,
+     "mean_r": -0.224
+    }
+   },
+   "by_regime": {
+    "2011-2024 (weekly era)": {
+     "n": 77,
+     "win": 0.455,
+     "mean_r": 0.142
+    },
+    "Nov 2024 - Aug 2025 (one weekly index)": {
+     "n": 7,
+     "win": 0.571,
+     "mean_r": 0.805
+    },
+    "Sep 2025 + (Tuesday expiries)": {
+     "n": 7,
+     "win": 0.286,
+     "mean_r": -0.287
+    }
+   }
+  }
+ ]
+}

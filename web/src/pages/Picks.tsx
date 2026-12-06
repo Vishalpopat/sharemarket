@@ -26,9 +26,14 @@ export function PicksPanel() {
           Each month-end, all {d.universe_size} F&O stocks are ranked by three setups that held up on NSE data in both 2006-15 and
           2016-26: <b>12-1 month momentum</b>, <b>closeness to the 52-week high</b> and <b>the strongest sector</b>. The top
           names are held about {d.hold_sessions} sessions ({d.sessions_since} have passed since this ranking). Only bullish (CE)
-          picks: the bearish mirror of each lost money in our tests. Research numbers are on the stock price; option results
-          are being verified on real NSE premiums.
+          picks: the bearish mirror of each lost money in our tests.
         </p>
+        <div className="rounded-md border border-warn/40 bg-warn/10 px-3 py-2 text-xs text-warn">
+          <b>Options caution:</b> the edge is in the <b>stock price</b>. Replaying these picks on real NSE option prices
+          (2011-2026, point-in-time F&O list, after costs) shows buying the monthly CE <b>lost money</b> at every strike (about
+          -0.06R to -0.19R per trade): premium decay ate the move. Consider the stock or future instead, or skip. Each card shows
+          the exact replay numbers.
+        </div>
         <div className="flex flex-wrap gap-1 text-xs">
           {[['all', 'All'], ...Object.entries(d.setups ?? {})].map(([k, l]) => (
             <button

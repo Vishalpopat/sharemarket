@@ -496,3 +496,16 @@ def test_alerts_are_deduplicated_and_respect_filters(tmp_path, monkeypatch):
     assert alerts.check_suggestions([row, low, blocked], {"alert_min_confidence": 0.6}) == 1
     assert alerts.check_suggestions([row], {"alert_min_confidence": 0.6}) == 0   # same alert never repeats
     assert len(alerts.recent()) == 1
+
+
+def test_replay_verdicts():
+    from src.research import verdicts
+    if not verdicts.FILE.exists():
+        return
+    tom = verdicts.verdict("turn_of_month", "NIFTY", True)
+    assert tom["type"] == "replay" and "Real NSE option prices" in tom["message"]
+    stock_tom = verdicts.verdict("turn_of_month", "RELIANCE", False)
+    assert stock_tom["level"] == "warn" and "No real-premium evidence" in stock_tom["message"]
+    mom = verdicts.verdict("momentum_12_1", "RELIANCE", False)
+    assert mom["level"] == "warn"
+    assert verdicts.verdict("supertrend_pullback", "NIFTY", True) is None

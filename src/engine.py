@@ -20,6 +20,7 @@ from .marketdata.store import CandleStore, drop_incomplete_bar, now_ist
 from . import features as feat_mod
 from . import gates
 from .options import structure
+from .research import verdicts
 from .options.mapper import map_signal
 from .scoring.model import ConfidenceModel
 from .strategies import ALL, Signal, Strategy, add_regime
@@ -363,7 +364,8 @@ class Engine:
                     else:
                         opt = None  # no F&O on this stock: only the underlying levels apply
                     checks = [g for g in (gates.regime_gate(strat.name, sig.regime, trades_by_strat.get(strat.name, [])),
-                                          gates.vix_gate(vix_now, settings.get("max_vix_for_buying"))) if g]
+                                          gates.vix_gate(vix_now, settings.get("max_vix_for_buying")),
+                                          verdicts.verdict(strat.name, sym, u.kind == "INDEX") if has_options else None) if g]
                     try:
                         checks += gates.event_gates(sym, now.date(), sig.max_hold_bars if sig.style == "positional" else 1,
                                                     opt["expiry"] if opt else None)
