@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { NavLink, Route, Routes } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import clsx from 'clsx'
-import { Activity, BookOpen, FlaskConical, Settings as SettingsIcon, Wallet } from 'lucide-react'
+import { Activity, BookOpen, FlaskConical, Settings as SettingsIcon, ShieldCheck, Wallet } from 'lucide-react'
 import { api, fmt } from './api'
 import SignalsPage from './pages/Signals'
 import StrategiesPage from './pages/Strategies'
@@ -46,6 +46,12 @@ export default function App() {
             ))}
           </nav>
           <div className="ml-auto flex items-center gap-3 text-xs text-muted">
+            <span
+              title={s?.read_only_message ?? 'This app only suggests trades; it never places real orders.'}
+              className="flex items-center gap-1 rounded-md border border-up/40 bg-up/10 px-2 py-0.5 text-up"
+            >
+              <ShieldCheck size={13} /> Read-only · no real orders
+            </span>
             <AlertsBell />
             {s && (
               <>
@@ -77,6 +83,7 @@ export default function App() {
         </Routes>
       </main>
       <footer className="border-t border-line px-4 py-3 text-center text-[11px] text-muted">
+        Read-only: this app never places, modifies or cancels real orders; paper trades are local records only.
         Statistical suggestions from historical backtests, not financial advice. Option buyers also lose to theta and IV crush,
         which the underlying backtest does not capture. Always check the live option quote before entry.
       </footer>

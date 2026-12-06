@@ -275,6 +275,19 @@ def test_type_b_login_requests_match_docs(monkeypatch):
     assert c.access_token == "ACCESS"
 
 
+def test_type_b_login_always_verifies_totp(monkeypatch):
+    """Even a 'Login Success' / is_activate response is only a pre-verification token: verifytotp must follow."""
+    from src.brokers.mstock import MStockTypeB
+    from src.brokers.mstock import common
+    monkeypatch.setattr(common, "load_session", lambda *a: None)
+    monkeypatch.setattr(common, "save_session", lambda *a: None)
+    c = MStockTypeB("KEYB1234", "MA0000001", "pw", None)
+    sent = _capture(monkeypatch, c, [{"status": True, "message": "Login Success", "data": {"is_activate": True, "jwtToken": "PRE"}},
+                                     {"status": True, "data": {"jwtToken": "SESSION"}}])
+    c.login("111111")
+    assert len(sent) == 2 and sent[1]["json"] == {"refreshToken": "PRE", "totp": "111111"} and c.access_token == "SESSION"
+
+
 def test_type_a_login_requests_match_docs(monkeypatch):
     """docs/v1/typeA/User: login = form {username,password}; verifytotp = form {api_key,totp}."""
     from src.brokers.mstock import MStockTypeA
@@ -509,3 +522,126 @@ def test_replay_verdicts():
     mom = verdicts.verdict("momentum_12_1", "RELIANCE", False)
     assert mom["level"] == "warn"
     assert verdicts.verdict("supertrend_pullback", "NIFTY", True) is None
+
+
+def test_type_b_option_chain_from_scrip_master(monkeypatch):
+    """Type B master: 'symbol' = underlying, 'name' = contract; chain = nearest strikes + one LTP quote."""
+    from datetime import date, timedelta
+    import pandas as pd
+    from src.brokers.mstock import MStockTypeB
+    from src.brokers.mstock import common
+    monkeypatch.setattr(common, "load_session", lambda *a: "TOKEN")
+    c = MStockTypeB("KEYB1234", "MA0000001", "pw", None)
+    exp = date.today() + timedelta(days=5)
+    tag = exp.strftime("%d%b%Y")
+    rows = [{"token": 100 + i, "symbol": "NIFTY", "name": f"NIFTY{k}{cp}", "expiry": tag, "strike": float(k),
+             "lotsize": 65, "instrumenttype": "OPTIDX", "exch_seg": "NFO", "tick_size": 0.05}
+            for i, (k, cp) in enumerate((k, cp) for k in range(25000, 26050, 50) for cp in ("CE", "PE"))]
+    rows.append({"token": 1, "symbol": "RELIANCE", "name": "RELIANCE-EQ", "expiry": None, "strike": None,
+                 "lotsize": 1, "instrumenttype": "EQ", "exch_seg": "NSE", "tick_size": 0.05})
+    c._master = pd.DataFrame(rows)
+    assert c.resolve("NIFTY") == ("NSE", "26000")       # index not in master -> verified token
+    assert c.lot_size("NIFTY") == 65 and c.expiries("NIFTY") == [exp]
+    sent = []
+
+    def fake_call(method, path, **kw):
+        sent.append(kw["json_body"])
+        toks = kw["json_body"]["exchangeTokens"]
+        if "NSE" in toks:
+            return {"status": True, "data": {"fetched": [{"exchange": "NSE", "symbolToken": "26000", "ltp": 25510.0}]}}
+        return {"status": True, "data": {"fetched": [{"exchange": "NFO", "symbolToken": t, "ltp": 10.0} for t in toks["NFO"]]}}
+
+    monkeypatch.setattr(c, "_call", fake_call)
+    monkeypatch.setattr(c, "CHAIN_STRIKES_EACH_SIDE", 2)
+    ch = c.option_chain("NIFTY")
+    assert ch.spot == 25510.0 and ch.expiry == exp
+    assert sorted({q.strike for q in ch.quotes}) == [25450.0, 25500.0, 25550.0, 25600.0]
+    assert {q.option_type for q in ch.quotes} == {"CE", "PE"} and len(sent) == 2
+
+
+# ---------------------------------------------------------------- read-only safety guards
+def test_orders_disabled_constant_not_configurable(monkeypatch):
+    import importlib
+    from src import safety
+    for k in ("ORDERS_ENABLED", "ENABLE_ORDERS", "LIVE_TRADING", "DRY_RUN"):
+        monkeypatch.setenv(k, "true")
+    assert importlib.reload(safety).ORDERS_ENABLED is False
+
+
+def test_every_broker_refuses_order_actions():
+    import pytest
+    from src.brokers.mstock import MStockTypeA, MStockTypeB
+    from src.brokers.yahoo import YahooClient
+    from src.safety import TradingDisabled
+    brokers = [YahooClient(), MStockTypeA("KEYA1234", "u", "p", None), MStockTypeB("KEYB1234", "u", "p", None)]
+    for b in brokers:
+        for m in ("place_order", "modify_order", "cancel_order", "exit_position"):
+            with pytest.raises(TradingDisabled):
+                getattr(b, m)("NIFTY", "BUY", 1)
+
+
+def test_mstock_order_endpoints_blocked_before_network(monkeypatch):
+    """Order/position endpoints are refused by the request helper and the transport adapter; nothing is sent."""
+    import pytest
+    import requests
+    from src.brokers.mstock import MStockTypeA, MStockTypeB
+    from src.safety import TradingDisabled, check_broker_request
+
+    def no_network(*a, **k):
+        raise AssertionError("network must not be reached")
+
+    monkeypatch.setattr(requests.adapters.HTTPAdapter, "send", no_network)
+    for cls in (MStockTypeA, MStockTypeB):
+        c = cls("KEY12345", "u", "p", None)
+        c.access_token = "T"
+        for method, path in [("POST", "typea/orders/regular"), ("POST", "typeb/orders/regular"),
+                             ("PUT", "typeb/orders/regular/123"), ("DELETE", "typea/orders/regular/123"),
+                             ("POST", "typeb/orders/cancel"), ("POST", "typea/portfolio/convertposition"),
+                             ("POST", "typeb/gtt/create"), ("POST", "typea/orders/basket"),
+                             ("GET", "typeb/instruments/quote"), ("POST", "typea/instruments/scriptmaster")]:
+            with pytest.raises(TradingDisabled):
+                c._call(method, path)
+            # Even a hand-built request on the client's session is stopped at the transport layer.
+            with pytest.raises(TradingDisabled):
+                c.http.request(method, "https://api.mstock.trade/openapi/" + path)
+    for method, path in [("POST", "typeb/connect/login"), ("POST", "typeb/session/verifytotp"),
+                         ("POST", "typeb/instruments/quote"), ("POST", "typeb/instruments/historical"),
+                         ("GET", "typeb/instruments/OpenAPIScripMaster"), ("GET", "typea/instruments/scriptmaster"),
+                         ("GET", "typea/instruments/historical/NSE/2885/day"), ("GET", "typea/instruments/quote/ltp"),
+                         ("GET", "typeb/GetOptionChain/2/1429972200/25"), ("GET", "typeb/getoptionchainmaster/2")]:
+        check_broker_request(method, path)  # read-only endpoints stay allowed
+
+
+def test_no_order_endpoints_in_source():
+    """No module except src/safety.py may reference broker order endpoints."""
+    import re
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1]
+    pat = re.compile(r"orders/|/orders\b|placeorder|place_order\(|modifyorder|cancelorder|convertposition|gtt/",
+                     re.IGNORECASE)
+    hits = []
+    for f in list((root / "src").rglob("*.py")) + list((root / "scripts").rglob("*.py")):
+        if f.name == "safety.py":
+            continue
+        for i, line in enumerate(f.read_text(encoding="utf-8").splitlines(), 1):
+            if pat.search(line):
+                hits.append(f"{f.relative_to(root)}:{i}: {line.strip()}")
+    assert not hits, hits
+
+
+def test_api_has_no_order_routes_and_refuses_order_paths():
+    import asyncio
+    from types import SimpleNamespace
+    from src.api.app import app, order_routes, refuse_order_requests, status
+    assert order_routes(app) == []
+
+    async def passthrough(_req):
+        return "routed"
+
+    for path in ("/api/orders", "/api/order/place", "/api/gtt", "/api/basket", "/api/squareoff"):
+        req = SimpleNamespace(url=SimpleNamespace(path=path))
+        r = asyncio.run(refuse_order_requests(req, passthrough))
+        assert r.status_code == 403
+    ok = SimpleNamespace(url=SimpleNamespace(path="/api/paper"))
+    assert asyncio.run(refuse_order_requests(ok, passthrough)) == "routed"
+    assert status()["orders_enabled"] is False

@@ -8,6 +8,19 @@ Suggests option-buying trades on NIFTY, BANKNIFTY, FINNIFTY, SENSEX and liquid F
 - **confidence = backtested win probability** for that setup on that symbol in the current regime (trend × India VIX band). Small samples are shrunk toward the strategy-wide rate, and the sample size is always shown
 - expectancy in R, delta, theta and IV, plus position size in lots from your capital and risk %
 
+> **Read-only by design: the app never places, modifies, cancels or exits a real order.** You review the
+> suggestions and place any trade yourself in your broker's app. "Virtual buy" / paper trades are local
+> records only. This is enforced in code (`src/safety.py`), not by a setting:
+> - `ORDERS_ENABLED = False` is a code constant, deliberately not read from `.env`, settings or the UI
+> - every broker's `place_order` / `modify_order` / `cancel_order` / `exit_position` raises `TradingDisabled`
+> - every mStock HTTP request must match an allowlist of read-only endpoints (login, scrip master, quotes,
+>   history, option chain), checked both in the request helper and as a transport adapter on the session
+> - the web API has no order route; order-like paths get 403, and the server refuses to start if one appears
+> - tests cover all of the above and scan the source for order endpoints
+>
+> Order placement, if ever added, is a deliberate future version: a code change in `src/safety.py`, new tests
+> and an explicit per-order confirmation in the UI.
+
 **Setup on any PC (Windows, macOS, Linux), one command:** `python install.py`
 It creates `.venv`, installs `requirements.txt`, creates `.env` from `.env.example` and builds the UI.
 Needs Python 3.11+ and Node.js 18+. Options: `--offline` (uv cache only), `--skip-web`, `--skip-tests`.

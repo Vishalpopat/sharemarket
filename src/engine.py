@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
@@ -136,12 +137,15 @@ class Engine:
     broker: BrokerClient
     store: CandleStore = field(init=False)
     _vix: Optional[pd.Series] = field(default=None, init=False)
+    _chain_client: Optional[object] = field(default=None, init=False)
+    _chain_client_tried: bool = field(default=False, init=False)
 
     def __post_init__(self):
         self.store = CandleStore(self.broker)
 
     def set_broker(self, broker: BrokerClient) -> None:
         self.broker = broker
+        self._chain_client, self._chain_client_tried = None, False
         self.store = CandleStore(broker)
         self._vix = None
 
@@ -302,14 +306,31 @@ class Engine:
                 log.info("5m data for %s unavailable: %s", sym, e)
         return frames
 
+    def _live_chain_client(self):
+        """mStock Type B as a live option-chain source when the data source (e.g. Yahoo) has none.
+        Its login is single-flight with a cooldown/hard block on failure, so this cannot hammer the account."""
+        if not self._chain_client_tried:
+            self._chain_client_tried = True
+            if os.getenv("MSTOCK_TYPEB_API_KEY") and not self.broker.name.startswith("mstock"):
+                try:
+                    from .brokers.mstock import make_client
+                    self._chain_client = make_client("B")
+                except Exception as e:
+                    log.info("mStock chain source unavailable: %s", e)
+        return self._chain_client
+
     def _chain(self, sym: str):
-        try:
-            return self.broker.option_chain(sym)
-        except (NotSupported, NotImplementedError):
-            return None
-        except Exception as e:
-            log.info("option chain for %s unavailable: %s", sym, e)
-            return None
+        for src in (self.broker, self._live_chain_client()):
+            if src is None:
+                continue
+            try:
+                return src.option_chain(sym)
+            except (NotSupported, NotImplementedError, AttributeError):
+                continue
+            except Exception as e:
+                log.info("option chain for %s from %s unavailable: %s", sym, getattr(src, "name", src), e)
+                return None
+        return None
 
     def _symbol_signals(self, sym: str, frames: dict[str, pd.DataFrame], strategies: list[Strategy],
                         trades_by_strat: dict[str, list[Trade]], settings: dict, vix_series: pd.Series,

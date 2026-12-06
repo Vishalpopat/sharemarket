@@ -298,6 +298,8 @@ export interface Status {
   backtesting: boolean
   error: string | null
   market_open: boolean
+  orders_enabled?: boolean
+  read_only_message?: string
   now: string
 }
 

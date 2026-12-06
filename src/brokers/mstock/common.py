@@ -3,7 +3,7 @@
 Endpoints and request shapes follow the official SDKs (github.com/MiraeAsset-mStock/pytradingapi-typeA
 and -typeB). Deliberate differences from the SDKs: TLS certificate verification stays ON, data calls are
 throttled to the documented 1 request/second, and the daily access token is cached between runs.
-Order placement is intentionally not implemented.
+Order placement is blocked in code: see src/safety.py (allowlisted read-only endpoints only).
 """
 from __future__ import annotations
 
@@ -22,6 +22,7 @@ import pandas as pd
 import requests
 
 from ..base import CANDLE_COLUMNS, IST, NotSupported, OptionChain, empty_candles
+from ...safety import ReadOnlyAdapter, block_orders, check_broker_request
 from .auth import NeedsTotp, clear_session, load_session, save_session, totp_now
 
 log = logging.getLogger(__name__)
@@ -51,6 +52,10 @@ COLS = {
 }
 OPTION_TYPES = {"CE", "PE", "OPTIDX", "OPTSTK"}
 
+# Index security tokens, used when the scrip master has no index rows (Type B omits them).
+# Verified against the live Type B quote API: these return Nifty 50, Nifty Bank, India VIX, etc.
+INDEX_TOKENS = {"NIFTY": "26000", "BANKNIFTY": "26009", "INDIAVIX": "26017", "FINNIFTY": "26037", "MIDCPNIFTY": "26074"}
+
 
 class MStockError(Exception):
     pass
@@ -69,10 +74,14 @@ class MStockBase(ABC):
         self.totp_secret = totp_secret or None
         self.timeout = timeout
         self.http = requests.Session()
+        # Transport-level guard: even a hand-built request on this session can only reach read-only endpoints.
+        self.http.mount("https://api.mstock.trade/", ReadOnlyAdapter())
+        self.http.mount("http://api.mstock.trade/", ReadOnlyAdapter())
         self.access_token: Optional[str] = load_session(self.kind, api_key)
         self._data_lock = threading.Lock()
         self._login_lock = threading.Lock()
         self._login_blocked_until = 0.0
+        self._logged_in_at = 0.0
         self.last_login_error: Optional[str] = None
         self._last_data_call = 0.0
         self._master: Optional[pd.DataFrame] = None
@@ -108,6 +117,7 @@ class MStockBase(ABC):
 
     def _call(self, method: str, path: str, *, form=None, json_body=None, params=None, auth: bool = True,
               data_api: bool = False, extra_headers: Optional[dict] = None):
+        check_broker_request(method, path)  # read-only allowlist: refuses order/position endpoints
         if auth and not self.access_token:
             self.login()
         if data_api:
@@ -122,11 +132,22 @@ class MStockBase(ABC):
         if "json" in ctype:
             body = resp.json()
             if isinstance(body, list):
-                body = body[0] if body else {}
+                # Data lists (e.g. the Type B scrip master) are returned whole; a one-item
+                # [{"status": ...}] envelope is unwrapped.
+                if len(body) == 1 and isinstance(body[0], dict) and "status" in body[0]:
+                    body = body[0]
+                else:
+                    resp.raise_for_status()
+                    return body
             if self._is_error(body) or resp.status_code in (401, 403):
                 if resp.status_code in (401, 403) or body.get("error_type") == "TokenException":
                     clear_session(self.kind)
                     self.access_token = None
+                    if auth and time.time() - self._logged_in_at < 120:
+                        # A token that is rejected right after login means login itself is not working:
+                        # stop automatic logins so this can never become a login/401 loop.
+                        self.last_login_error = f"new session rejected by {path}"
+                        self._login_blocked_until = time.time() + self.LOGIN_COOLDOWN
                 msg = body.get("message") or body.get("error_type") or resp.status_code
                 raise MStockError(f"{path}: {msg} ({body.get('errorcode') or body.get('error_type') or resp.status_code})")
             resp.raise_for_status()
@@ -135,8 +156,10 @@ class MStockBase(ABC):
         return resp.content
 
     # ------------------------------------------------------------------ auth
+    LOGIN_NEEDS_TOTP = True  # Type A always verifies a TOTP; Type B may not need one
+
     @abstractmethod
-    def _do_login(self, totp_code: str) -> str:
+    def _do_login(self, totp_code: Optional[str]) -> str:
         """Run the type-specific login and return the access token."""
 
     LOGIN_COOLDOWN = 30 * 60  # seconds without automatic retries after a failed login
@@ -155,11 +178,11 @@ class MStockBase(ABC):
                                           "Resolve it with mStock, then log in once with a TOTP code.")
                     mins = int((self._login_blocked_until - time.time()) // 60) + 1
                     raise MStockError(f"Automatic login paused for {mins} more min after: {self.last_login_error}")
-                if not self.totp_secret:
+                if not self.totp_secret and self.LOGIN_NEEDS_TOTP:
                     raise NeedsTotp(f"mStock Type {self.kind} session expired: enter today's TOTP code (or set MSTOCK_TOTP_SECRET)")
             self.access_token = None
             try:
-                token = self._do_login(totp_code or totp_now(self.totp_secret))
+                token = self._do_login(totp_code or (totp_now(self.totp_secret) if self.totp_secret else None))
                 if not token:
                     raise MStockError("Login returned no access token")
             except Exception as e:
@@ -171,6 +194,7 @@ class MStockBase(ABC):
                             "disabled until a manual login" if hard else f"paused {self.LOGIN_COOLDOWN // 60} min", e)
                 raise
             self.access_token = token
+            self._logged_in_at = time.time()
             self.last_login_error = None
             self._login_blocked_until = 0.0
             save_session(self.kind, self.api_key, token)
@@ -192,8 +216,8 @@ class MStockBase(ABC):
         path = CACHE / f"scripmaster_{self.kind}_{date.today():%Y%m%d}.csv"
         if refresh or not path.exists():
             raw = self._call("GET", self._master_path())
-            if isinstance(raw, dict):  # some deployments return JSON rows
-                rows = raw.get("data") if isinstance(raw.get("data"), list) else None
+            if isinstance(raw, (dict, list)):  # Type B returns JSON rows
+                rows = raw if isinstance(raw, list) else (raw.get("data") if isinstance(raw.get("data"), list) else None)
                 if rows is None:
                     raise MStockError("Unexpected scrip master format; run scripts/mstock_probe.py")
                 pd.DataFrame(rows).to_csv(path, index=False)
@@ -206,6 +230,10 @@ class MStockBase(ABC):
         df.columns = [c.strip().lower() for c in df.columns]
         self._master = df
         return df
+
+    def underlying_col(self) -> str:
+        """Column holding the underlying of F&O rows ('name' in Type A; Type B overrides)."""
+        return self.col("name")
 
     def col(self, field: str) -> str:
         cols = self.instruments().columns
@@ -231,13 +259,18 @@ class MStockBase(ABC):
 
     def resolve(self, symbol: str) -> tuple[str, str]:
         """Engine symbol -> (exchange, security token) of the underlying (index or NSE equity)."""
-        row = self._row(symbol)
+        try:
+            row = self._row(symbol)
+        except MStockError:
+            if symbol.upper() in INDEX_TOKENS:
+                return "NSE", INDEX_TOKENS[symbol.upper()]
+            raise
         tok = row[self.col("token")]
         return str(row[self.col("exchange")]).upper(), str(int(tok)) if isinstance(tok, float) else str(tok)
 
     def _options(self, symbol: str) -> pd.DataFrame:
         m = self.instruments()
-        name, typ = self.col("name"), self.col("type")
+        name, typ = self.underlying_col(), self.col("type")
         return m[(m[name].astype(str).str.upper() == symbol.upper()) & (m[typ].astype(str).str.upper().isin(OPTION_TYPES))]
 
     def lot_size(self, symbol: str) -> Optional[int]:
@@ -297,5 +330,8 @@ class MStockBase(ABC):
         # Enabled once scripts/mstock_probe.py has captured real responses.
         raise NotSupported("mStock option chain parsing not wired yet (run scripts/mstock_probe.py)")
 
-    def place_order(self, *args, **kwargs):
-        raise NotImplementedError("Order placement is not enabled")
+    # Read-only app: every order action is refused (see src/safety.py). Not configurable.
+    place_order = staticmethod(block_orders)
+    modify_order = staticmethod(block_orders)
+    cancel_order = staticmethod(block_orders)
+    exit_position = staticmethod(block_orders)

@@ -67,9 +67,8 @@ class BrokerClient(Protocol):
 
     def option_chain(self, underlying: str, expiry: Optional[date] = None) -> OptionChain: ...
 
-    def place_order(self, *args, **kwargs):
-        """Order placement is deliberately not implemented yet; it will require an explicit user confirm."""
-        raise NotImplementedError("Order placement is not enabled")
+    # Order methods are intentionally absent from the broker interface: the app is read-only and every
+    # concrete broker binds them to src.safety.block_orders.
 
 
 def empty_candles() -> pd.DataFrame:

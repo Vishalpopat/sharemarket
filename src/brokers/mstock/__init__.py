@@ -2,9 +2,11 @@
 from __future__ import annotations
 
 from datetime import date
+from typing import Optional
 
 import pandas as pd
 
+from ..base import NotSupported, OptionChain, OptionQuote
 from .auth import NeedsTotp
 from .common import CACHE, MStockBase, MStockError
 
@@ -54,6 +56,8 @@ class MStockTypeB(MStockBase):
     """SmartAPI-style API: JSON POSTs, 'X-PrivateKey' + 'Bearer' auth, login -> refresh token -> TOTP."""
     kind = "B"
     INTERVALS = {"1m": "ONE_MINUTE", "5m": "FIVE_MINUTE", "15m": "FIFTEEN_MINUTE", "1h": "ONE_HOUR", "1d": "ONE_DAY"}
+    # The API returns at most 1000 candles per request: calendar-day chunks that stay under that.
+    CHUNK_DAYS = {"1m": 3, "5m": 14, "15m": 40, "1h": 140, "1d": 1300}
 
     def _headers(self) -> dict:
         h = {"X-Mirae-Version": "1", "X-PrivateKey": self.api_key}
@@ -64,14 +68,22 @@ class MStockTypeB(MStockBase):
     def _is_error(self, body: dict) -> bool:
         return str(body.get("status")).lower() == "false"
 
-    def _do_login(self, totp_code: str) -> str:
+    def underlying_col(self) -> str:
+        # Type B scrip master: 'symbol' is the underlying (RELIANCE), 'name' the contract (RELIANCE27JAN1730CE).
+        return "symbol"
+
+    def _do_login(self, totp_code: Optional[str]) -> str:
         # Per docs/v1/typeB/User: login carries only X-Mirae-Version + JSON body; verifytotp adds X-PrivateKey.
+        # The login jwtToken is only a pre-verification token (data calls with it fail IA401); with TOTP
+        # enabled it is exchanged at verifytotp for the real session token.
         login = self._call("POST", "typeb/connect/login", auth=False,
                            json_body={"clientcode": self.username, "password": self.password, "totp": "", "state": ""})
         data = login.get("data") or {}
         refresh = data.get("refreshToken") or data.get("jwtToken")
         if not refresh:
-            raise MStockError("Type B login returned no refresh token")
+            raise MStockError("Type B login returned no session or refresh token")
+        if not totp_code:
+            raise NeedsTotp("mStock Type B needs today's TOTP code to finish login (or set MSTOCK_TOTP_SECRET)")
         body = self._call("POST", "typeb/session/verifytotp", auth=False,
                           extra_headers={"X-PrivateKey": self.api_key},
                           json_body={"refreshToken": refresh, "totp": totp_code})
@@ -83,7 +95,7 @@ class MStockTypeB(MStockBase):
     def _historical_chunk(self, exchange, token, interval, start: date, end: date) -> pd.DataFrame:
         body = self._call("POST", "typeb/instruments/historical", data_api=True, json_body={
             "exchange": exchange, "symboltoken": token, "interval": self.INTERVALS[interval],
-            "fromdate": start.strftime("%d-%m-%Y"), "todate": end.strftime("%d-%m-%Y"),
+            "fromdate": start.strftime("%Y-%m-%d 09:15"), "todate": end.strftime("%Y-%m-%d 15:30"),
         })
         return self.candles_from_rows(((body or {}).get("data") or {}).get("candles") or [])
 
@@ -102,6 +114,43 @@ class MStockTypeB(MStockBase):
             if key in back and item.get("ltp") is not None:
                 out[back[key]] = float(item["ltp"])
         return out
+
+
+    CHAIN_STRIKES_EACH_SIDE = 12
+
+    def option_chain(self, underlying: str, expiry: Optional[date] = None) -> OptionChain:
+        """Live chain from the scrip master (contracts) plus one batch LTP quote.
+
+        Type B's REST quote has no OI/volume (those are WebSocket-only), so oi/volume stay None and the
+        app's liquidity check falls back to the latest NSE bhavcopy. IV is derived from the LTP downstream.
+        """
+        opts = self._options(underlying)
+        if opts.empty:
+            raise NotSupported(f"No mStock option contracts for {underlying}")
+        exp = pd.to_datetime(opts["expiry"], errors="coerce", format="mixed", dayfirst=True).dt.date
+        upcoming = sorted(d for d in exp.dropna().unique() if d >= date.today())
+        if not upcoming:
+            raise NotSupported(f"No live expiry for {underlying}")
+        expiry = expiry if expiry in upcoming else upcoming[0]
+        rows = opts[exp == expiry].copy()
+        rows["k"] = pd.to_numeric(rows["strike"], errors="coerce")
+        rows["cp"] = rows["name"].astype(str).str.upper().str[-2:]
+        rows = rows[rows["cp"].isin(["CE", "PE"]) & rows["k"].notna()]
+        spot = self.quote([underlying]).get(underlying)
+        if not spot:
+            raise MStockError(f"No spot quote for {underlying}")
+        strikes = sorted(rows["k"].unique(), key=lambda k: abs(k - spot))[: 2 * self.CHAIN_STRIKES_EACH_SIDE]
+        rows = rows[rows["k"].isin(strikes)]
+        tokens = [str(int(t)) if isinstance(t, float) else str(t) for t in rows["token"]]
+        ex = str(rows["exch_seg"].iloc[0]).upper()
+        body = self._call("POST", "typeb/instruments/quote", data_api=True,
+                          json_body={"mode": "LTP", "exchangeTokens": {ex: tokens}})
+        data = body.get("data") or {}
+        ltp = {str(i.get("symbolToken")): i.get("ltp") for i in (data.get("fetched") or []) if isinstance(data, dict)}
+        quotes = [OptionQuote(strike=float(k), option_type=cp, expiry=expiry, ltp=float(ltp[t]))
+                  for t, k, cp in zip(tokens, rows["k"], rows["cp"]) if ltp.get(t) not in (None, 0)]
+        quotes.sort(key=lambda q: (q.strike, q.option_type))
+        return OptionChain(underlying=underlying.upper(), spot=float(spot), expiry=expiry, quotes=quotes)
 
 
 def make_client(kind: str) -> MStockBase:

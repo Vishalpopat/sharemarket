@@ -13,6 +13,7 @@ import requests
 
 from ..marketdata import universe
 from .base import CANDLE_COLUMNS, IST, NotSupported, OptionChain, empty_candles
+from ..safety import block_orders
 
 _URL = "https://query1.finance.yahoo.com/v8/finance/chart/{ticker}"
 _HEADERS = {"User-Agent": "Mozilla/5.0"}
@@ -81,5 +82,8 @@ class YahooClient:
     def option_chain(self, underlying: str, expiry: Optional[date] = None) -> OptionChain:
         raise NotSupported("Yahoo does not provide NSE option chains")
 
-    def place_order(self, *args, **kwargs):
-        raise NotImplementedError("Order placement is not enabled")
+    # Read-only app: every order action is refused (see src/safety.py). Not configurable.
+    place_order = staticmethod(block_orders)
+    modify_order = staticmethod(block_orders)
+    cancel_order = staticmethod(block_orders)
+    exit_position = staticmethod(block_orders)

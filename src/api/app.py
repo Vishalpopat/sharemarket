@@ -7,6 +7,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import math
+import re
 import threading
 from contextlib import asynccontextmanager
 from datetime import time
@@ -16,7 +17,7 @@ from typing import Optional
 import pandas as pd
 from fastapi import BackgroundTasks, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -24,6 +25,7 @@ from .. import alerts, backtest, gates, indicators as ind, paper, picks as picks
 from ..options import structure
 from ..options.mapper import map_signal
 from ..research import verdicts
+from .. import safety
 import os
 
 from ..brokers import SOURCES, get_broker, load_env
@@ -173,14 +175,35 @@ async def _scheduler():
             start_optionchain_update()
 
 
+# Read-only app: no route may place, modify or cancel a real order (see src/safety.py).
+ORDER_ROUTE = re.compile(r"order|gtt|basket|squareoff|square-off", re.IGNORECASE)
+
+
+def order_routes(application: FastAPI) -> list[str]:
+    return [getattr(r, "path", "") for r in application.routes if ORDER_ROUTE.search(getattr(r, "path", ""))]
+
+
 @asynccontextmanager
-async def lifespan(_: FastAPI):
+async def lifespan(application: FastAPI):
+    bad = order_routes(application)
+    if bad or safety.ORDERS_ENABLED:
+        raise RuntimeError(f"Refusing to start: order routes {bad} / ORDERS_ENABLED={safety.ORDERS_ENABLED}")
     task = asyncio.create_task(_scheduler())
     yield
     task.cancel()
 
 
 app = FastAPI(title="Options Signal Engine", lifespan=lifespan)
+
+
+@app.middleware("http")
+async def refuse_order_requests(request, call_next):
+    """Defence in depth: any request to an order-like path is refused before routing."""
+    if ORDER_ROUTE.search(request.url.path):
+        return JSONResponse({"detail": safety.READ_ONLY_MESSAGE}, status_code=403)
+    return await call_next(request)
+
+
 app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
                    allow_methods=["*"], allow_headers=["*"])
 
@@ -191,7 +214,8 @@ def status():
             "source_error": _state["source_error"], "broker_logged_in": getattr(engine.broker, "logged_in", True),
             "scanned_at": _state["scanned_at"], "scanning": _state["scanning"],
             "backtesting": backtests_running(), "error": _state["error"], "market_open": _market_open(),
-            "now": now_ist().isoformat()}
+            "now": now_ist().isoformat(), "orders_enabled": safety.ORDERS_ENABLED,
+            "read_only_message": safety.READ_ONLY_MESSAGE}
 
 
 class BrokerLogin(BaseModel):
